@@ -11,8 +11,11 @@ import jwt from 'jsonwebtoken';
  * Jika tidak valid atau tidak ada, mengembalikan respons 401.
  */
 export const verifikasiToken = (req, res, next) => {
+    let token;
+    /*
     // Coba ambil token dari cookie terlebih dahulu, lalu dari header Authorization
-    let token = req.cookies?.token;
+    token = req.cookies?.token;
+    */
 
     if (!token) {
         const authHeader = req.headers['authorization'];

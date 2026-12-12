@@ -1,5 +1,5 @@
 import express from 'express';
-import cookieParser from 'cookie-parser';
+// import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 import swaggerUi from 'swagger-ui-express';
 import router from './routes/router.js';
@@ -33,22 +33,25 @@ const host = process.env.HOST || 'localhost';
 const port = process.env.PORT || '3000';
 
 app.use(express.json());
-app.use(cookieParser());
+// app.use(cookieParser());
 
 // Dokumentasi interaktif API (Swagger UI) di /api-docs
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
+// cors 
+
+app.use(cors({
+  origin: process.env.FRONTEND_URL,  // sudah ada di .env
+  // credentials: true,                  // wajib karena pakai cookie
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+}));
+
+
+
 // Pasang semua rute di bawah prefix /api/v1
 app.use('/api/v1', router);
 
-// cors 
-/*
-app.use(cors({
-  origin: process.env.FRONTEND_URL,  // sudah ada di .env
-  credentials: true,                  // wajib karena pakai cookie
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-}));
-*/
+
 
 // ─── Handler Route Tidak Dikenal (404) ────────────────────────────────────────
 app.use((req, res) => {
@@ -130,6 +133,10 @@ app.use((err, req, res, next) => {
         ? 'Terjadi kesalahan pada server.'
         : msg;
     const respons = { status: 'gagal', pesan };
+    if (statusCode < 500 && err.errors) {
+        respons.message = pesan;
+        respons.errors = err.errors;
+    }
     if (statusCode === 429 && err.retryAfter !== undefined) {
         res.setHeader('Retry-After', String(err.retryAfter));
         respons.retryAfter = err.retryAfter;

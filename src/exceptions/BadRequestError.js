@@ -7,9 +7,13 @@ import { ClientError } from './ClientError.js';
 export class BadRequestError extends ClientError {
     /**
      * @param {string} message - Pesan error (default: 'Request tidak valid').
+     * @param {Record<string, string>|null} [errors=null] - Peta error per field untuk validasi.
      */
-    constructor(message = 'Request tidak valid') {
+    constructor(message = 'Request tidak valid', errors = null) {
         super(message, 400);
         this.name = 'BadRequestError';
+        if (errors) {
+            this.errors = errors;
+        }
     }
 }
