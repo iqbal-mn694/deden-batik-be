@@ -32,6 +32,13 @@ const pesananSchema = {
             description: 'Asal kota/daerah pelanggan.',
             example: 'Solo',
         },
+        dataSource: {
+            type: 'string',
+            enum: ['real', 'dummy'],
+            default: 'real',
+            description: 'Sumber data pesanan (opsional di request, default "real").',
+            example: 'real',
+        },
     },
 };
 
@@ -57,7 +64,7 @@ const swaggerDocument = {
         title: 'API Penjualan dan Penyimpanan Data Batik Deden',
         version: '1.0.0',
         description:
-            'REST API untuk mengelola data penjualan batik. Autentikasi menggunakan token JWT yang dikirim sebagai cookie HttpOnly.',
+            'REST API untuk mengelola data penjualan batik. Autentikasi menggunakan token JWT melalui header Authorization: Bearer <token>.',
     },
     servers: [
         {
@@ -67,29 +74,37 @@ const swaggerDocument = {
     ],
     tags: [
         { name: 'Autentikasi', description: 'Login dan logout admin' },
+        { name: 'Motif', description: 'Daftar dan tambah motif batik' },
         { name: 'Pesanan', description: 'CRUD pesanan dan impor massal' },
     ],
     components: {
         schemas: {
             Pesanan: pesananSchema,
+            Motif: {
+                type: 'object',
+                properties: {
+                    id: { type: 'integer', example: 1 },
+                    name: { type: 'string', example: 'ondel' },
+                },
+            },
         },
         securitySchemes: {
-            cookieAuth: {
-                type: 'apiKey',
-                in: 'cookie',
-                name: 'token',
+            bearerAuth: {
+                type: 'http',
+                scheme: 'bearer',
+                bearerFormat: 'JWT',
                 description: 'Token JWT yang diperoleh dari endpoint login.',
             },
         },
     },
-    security: [{ cookieAuth: [] }],
+    security: [{ bearerAuth: [] }],
     paths: {
         '/auth/login': {
             post: {
                 tags: ['Autentikasi'],
                 summary: 'Login admin',
                 description:
-                    'Memverifikasi kredensial admin, lalu mengirim token JWT sebagai cookie HttpOnly (umur 8 jam) dan di body respons.',
+                    'Memverifikasi kredensial admin, lalu mengembalikan token JWT beserta waktu kedaluwarsanya di body respons.',
                 security: [],
                 requestBody: {
                     required: true,
@@ -108,7 +123,7 @@ const swaggerDocument = {
                 },
                 responses: {
                     200: {
-                        description: 'Login berhasil, token dikirim sebagai cookie dan di body.',
+                        description: 'Login berhasil, token dan expiresAt dikembalikan di body respons.',
                         content: {
                             'application/json': {
                                 schema: {
@@ -117,6 +132,11 @@ const swaggerDocument = {
                                         status: { type: 'string', example: 'berhasil' },
                                         pesan: { type: 'string', example: 'Login berhasil.' },
                                         token: { type: 'string' },
+                                        expiresAt: {
+                                            type: 'string',
+                                            format: 'date-time',
+                                            example: '2026-12-12T11:42:14.000Z',
+                                        },
                                     },
                                 },
                             },
@@ -131,10 +151,10 @@ const swaggerDocument = {
             post: {
                 tags: ['Autentikasi'],
                 summary: 'Logout admin',
-                description: 'Menghapus cookie token dari browser.',
+                description: 'Mengakhiri sesi logout admin (client menghapus token JWT yang tersimpan).',
                 security: [],
                 responses: {
-                    200: { description: 'Logout berhasil, cookie token dihapus.' },
+                    200: { description: 'Logout berhasil.' },
                 },
             },
         },
@@ -236,17 +256,72 @@ const swaggerDocument = {
                 },
             },
         },
+        '/motif': {
+            get: {
+                tags: ['Motif'],
+                summary: 'Ambil daftar motif',
+                description: 'Mengambil seluruh motif batik terdaftar, diurutkan berdasarkan abjad.',
+                responses: {
+                    200: {
+                        description: 'Daftar motif berhasil diambil.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: {
+                                        items: {
+                                            type: 'array',
+                                            items: { $ref: '#/components/schemas/Motif' },
+                                        },
+                                        total: { type: 'integer', example: 10 },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    401: { description: 'Belum login atau sesi habis.' },
+                    503: { description: 'Database tidak tersedia.' },
+                },
+            },
+            post: {
+                tags: ['Motif'],
+                summary: 'Tambah motif baru',
+                description: 'Menambahkan motif batik baru (nama dinormalisasi ke huruf kecil dan spasi tunggal).',
+                requestBody: {
+                    required: true,
+                    content: {
+                        'application/json': {
+                            schema: {
+                                type: 'object',
+                                required: ['name'],
+                                properties: {
+                                    name: { type: 'string', minLength: 2, maxLength: 100, example: 'ondel' },
+                                },
+                            },
+                        },
+                    },
+                },
+                responses: {
+                    201: responsBerhasil('Motif berhasil ditambahkan.'),
+                    400: { description: 'Input tidak valid (errors.name).' },
+                    401: { description: 'Belum login atau sesi habis.' },
+                    409: { description: 'Motif sudah ada.' },
+                    503: { description: 'Database tidak tersedia.' },
+                },
+            },
+        },
         '/pesanan': {
             get: {
                 tags: ['Pesanan'],
                 summary: 'Ambil daftar pesanan',
                 description:
-                    'Mengambil daftar pesanan dengan filter opsional (q, motif, asal/asal_pelanggan, from, to) dan paginasi opsional (page, perPage).',
+                    'Mengambil daftar pesanan dengan filter opsional (q, motif, asal/asal_pelanggan, dataSource, from, to) dan paginasi opsional (page, perPage).',
                 parameters: [
                     { name: 'q', in: 'query', schema: { type: 'string', maxLength: 100 }, description: 'Kata kunci pencarian pada motif atau asal pelanggan.' },
-                    { name: 'motif', in: 'query', schema: { type: 'string', maxLength: 100 }, description: 'Filter motif batik (case-insensitive).' },
+                    { name: 'motif', in: 'query', schema: { type: 'string', maxLength: 100 }, description: 'Filter nama motif persis (case-insensitive).' },
                     { name: 'asal', in: 'query', schema: { type: 'string', maxLength: 100 }, description: 'Alias filter asal daerah pelanggan (case-insensitive).' },
                     { name: 'asal_pelanggan', in: 'query', schema: { type: 'string', maxLength: 100 }, description: 'Filter asal daerah pelanggan (case-insensitive).' },
+                    { name: 'dataSource', in: 'query', schema: { type: 'string', enum: ['real', 'dummy'] }, description: 'Filter sumber data pesanan ("real" atau "dummy").' },
                     { name: 'from', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Tanggal awal (YYYY-MM-DD).' },
                     { name: 'to', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Tanggal akhir (YYYY-MM-DD).' },
                     { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 }, description: 'Nomor halaman (opsional).' },

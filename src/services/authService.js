@@ -23,7 +23,7 @@ import { kirimEmailResetSandi } from './emailService.js';
  * Mencari user berdasarkan username, memverifikasi password, lalu membuat JWT.
  * @param {string} username - Username dari request login.
  * @param {string} password - Password plaintext dari request login.
- * @returns {Promise<string>} Token JWT yang sudah ditandatangani.
+ * @returns {Promise<{ token: string, expiresAt: string }>} Token JWT dan waktu kedaluwarsanya (ISO 8601).
  * @throws {Error} Dengan statusCode 401 jika kredensial salah, atau 500 jika ada masalah server.
  */
 export const loginAdmin = async (username, password) => {
@@ -56,8 +56,12 @@ export const loginAdmin = async (username, password) => {
         expiresIn: process.env.JWT_EXPIRES_IN || '8h',
     });
 
+    const decoded = jwt.decode(token);
+    const expiresAt = decoded?.exp
+        ? new Date(decoded.exp * 1000).toISOString()
+        : null;
 
-    return token;
+    return { token, expiresAt };
 };
 
 /**

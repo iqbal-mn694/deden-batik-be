@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { skemaPesanan } from '../validator.js';
+import { skemaPesanan, normalisasiNamaMotif } from '../validator.js';
 import {
     ambilDaftarPesanan,
     tambahPesanan,
@@ -9,18 +9,30 @@ import {
     cekPesananAda,
     cekDuplikatPesanan,
     cariDuplikatPesananMassal,
+    cariMotifBerdasarkanNama,
+    ambilPetaMotif,
 } from '../penyimpanan_data_batik.js';
 import { NotFoundError } from '../exceptions/NotFoundError.js';
 import { BadRequestError } from '../exceptions/BadRequestError.js';
 import { ConflictError } from '../exceptions/ConflictError.js';
 
 const PESAN_DATA_GANDA = 'Data pesanan yang sama sudah ada.';
+const PESAN_MOTIF_BELUM_TERDAFTAR = 'Motif belum terdaftar.';
 
+/* Digantikan motif_id (tabel motif)
 const buatKunciDuplikat = ({ tanggal, asal_pelanggan, motif, jumlah }) =>
     JSON.stringify([
         String(tanggal).trim(),
         String(asal_pelanggan).trim().toLowerCase(),
         String(motif).trim().toLowerCase(),
+        Number(jumlah),
+    ]);
+*/
+const buatKunciDuplikat = ({ tanggal, asal_pelanggan, motif_id, jumlah }) =>
+    JSON.stringify([
+        String(tanggal).trim(),
+        String(asal_pelanggan).trim().toLowerCase(),
+        Number(motif_id),
         Number(jumlah),
     ]);
 
@@ -41,11 +53,7 @@ export const ambilPesanan = async (filter) => {
 // SERVICE: Tambah satu pesanan
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Menyimpan satu pesanan baru ke database.
- * @param {object} data - Data pesanan yang sudah tervalidasi.
- * @returns {Promise<object>} Baris pesanan yang baru dibuat.
- */
+/* Digantikan motif_id (tabel motif)
 export const simpanPesanan = async (data) => {
     const sudahAda = await cekDuplikatPesanan(data);
     if (sudahAda) {
@@ -54,10 +62,49 @@ export const simpanPesanan = async (data) => {
 
     return tambahPesanan(data);
 };
+*/
+
+/**
+ * Menyimpan satu pesanan baru ke database.
+ * @param {object} data - Data pesanan yang sudah tervalidasi.
+ * @returns {Promise<object>} Baris pesanan yang baru dibuat.
+ */
+export const simpanPesanan = async (data) => {
+    const motifRow = await cariMotifBerdasarkanNama(normalisasiNamaMotif(data.motif));
+    if (!motifRow) {
+        throw new BadRequestError('Data pesanan tidak valid.', {
+            motif: PESAN_MOTIF_BELUM_TERDAFTAR,
+        });
+    }
+
+    const dataDenganMotifId = { ...data, motif_id: motifRow.id };
+    const sudahAda = await cekDuplikatPesanan(dataDenganMotifId);
+    if (sudahAda) {
+        throw new ConflictError(PESAN_DATA_GANDA);
+    }
+
+    return tambahPesanan(dataDenganMotifId);
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SERVICE: Ubah satu pesanan
 // ─────────────────────────────────────────────────────────────────────────────
+
+/* Digantikan motif_id (tabel motif)
+export const perbaruiPesanan = async (id, data) => {
+    const pesananAda = await cekPesananAda(id);
+    if (!pesananAda) {
+        return null;
+    }
+
+    const sudahAda = await cekDuplikatPesanan(data, id);
+    if (sudahAda) {
+        throw new ConflictError(PESAN_DATA_GANDA);
+    }
+
+    return ubahPesanan(id, data);
+};
+*/
 
 /**
  * Memperbarui pesanan yang sudah ada di database.
@@ -71,12 +118,20 @@ export const perbaruiPesanan = async (id, data) => {
         return null;
     }
 
-    const sudahAda = await cekDuplikatPesanan(data, id);
+    const motifRow = await cariMotifBerdasarkanNama(normalisasiNamaMotif(data.motif));
+    if (!motifRow) {
+        throw new BadRequestError('Data pesanan tidak valid.', {
+            motif: PESAN_MOTIF_BELUM_TERDAFTAR,
+        });
+    }
+
+    const dataDenganMotifId = { ...data, motif_id: motifRow.id };
+    const sudahAda = await cekDuplikatPesanan(dataDenganMotifId, id);
     if (sudahAda) {
         throw new ConflictError(PESAN_DATA_GANDA);
     }
 
-    return ubahPesanan(id, data);
+    return ubahPesanan(id, dataDenganMotifId);
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -176,8 +231,10 @@ export const imporPesananDariFile = async (fileBuffer) => {
         );
     }
 
+    const petaMotif = await ambilPetaMotif();
     const kandidatValid = [];
     const daftarGagal = [];
+    const daftarSkipped = [];
 
     // Iterasi & pemisahan data: validasi setiap baris
     for (let i = 0; i < barisNormal.length; i++) {
@@ -203,10 +260,20 @@ export const imporPesananDariFile = async (fileBuffer) => {
                 })),
             });
         } else {
+            const motifId = petaMotif.get(normalisasiNamaMotif(value.motif));
+            if (!motifId) {
+                daftarSkipped.push({
+                    baris: nomorBaris,
+                    alasan: PESAN_MOTIF_BELUM_TERDAFTAR,
+                });
+                continue;
+            }
+
+            const dataDenganMotifId = { ...value, motif_id: motifId };
             kandidatValid.push({
                 baris: nomorBaris,
-                data: value,
-                kunci: buatKunciDuplikat(value),
+                data: dataDenganMotifId,
+                kunci: buatKunciDuplikat(dataDenganMotifId),
             });
         }
     }
@@ -225,7 +292,6 @@ export const imporPesananDariFile = async (fileBuffer) => {
     const kunciSudahAda = new Set(duplikatDb.map(buatKunciDuplikat));
 
     const daftarValid = [];
-    const daftarSkipped = [];
 
     for (const item of kandidatValid) {
         if (kunciSudahAda.has(item.kunci)) {

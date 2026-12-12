@@ -47,6 +47,7 @@ export const validasiQueryPesanan = (req, res, next) => {
         q: value.q || undefined,
         motif: value.motif || undefined,
         asal_pelanggan: asal,
+        dataSource: value.dataSource || undefined,
         from: value.from || undefined,
         to: value.to || undefined,
         ...(pakaiPaginasi

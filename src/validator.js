@@ -61,11 +61,19 @@ const tanggalQueryOpsional = Joi.string()
         'tanggal.invalid': '{{#label}} bukan tanggal kalender yang valid.',
     });
 
+const skemaDataSource = Joi.string()
+    .valid('real', 'dummy')
+    .messages({
+        'string.base': '"dataSource" harus berupa teks.',
+        'any.only': '"dataSource" hanya boleh bernilai "real" atau "dummy".',
+    });
+
 export const skemaQueryPesanan = Joi.object({
     q: filterTeksOpsional,
     motif: filterTeksOpsional,
     asal: filterTeksOpsional,
     asal_pelanggan: filterTeksOpsional,
+    dataSource: skemaDataSource,
     from: tanggalQueryOpsional,
     to: tanggalQueryOpsional,
     page: Joi.number()
@@ -139,4 +147,18 @@ export const skemaPesanan = Joi.object({
         }),
 
     asal_pelanggan: stringTanpaKontrol.required(),
+
+    dataSource: skemaDataSource.default('real'),
+});
+
+/**
+ * Menormalkan nama motif: pangkas spasi ujung, rapikan spasi ganda menjadi satu, dan ubah ke huruf kecil.
+ * @param {string} nama
+ * @returns {string}
+ */
+export const normalisasiNamaMotif = (nama) =>
+    String(nama).trim().replace(/\s+/g, ' ').toLowerCase();
+
+export const skemaMotif = Joi.object({
+    name: stringTanpaKontrol.required(),
 });

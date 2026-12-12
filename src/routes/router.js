@@ -8,8 +8,10 @@ import {
     handleImporPesanan,
 } from '../controllers/pesananController.js';
 import { handleLogin, handleLogout, handleLupaSandi, handleAturUlangSandi } from '../controllers/authController.js';
+import { handleAmbilMotif, handleTambahMotif } from '../controllers/motifController.js';
 import { validasiTipeFile } from '../middlewares/validasiTipeFile.js';
 import { validasiPesanan } from '../middlewares/validasiPesanan.js';
+import { validasiMotif } from '../middlewares/validasiMotif.js';
 import { validasiQueryPesanan } from '../middlewares/validasiQueryPesanan.js';
 import { validasiId } from '../middlewares/validasiId.js';
 import { validasiLogin } from '../middlewares/validasiLogin.js';
@@ -24,7 +26,7 @@ const router = Router();
 // Konfigurasi multer: simpan file di memori (buffer), batas maksimal 5 MB
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 },
+    limits: { fileSize: 5 * 1024 * 1024 },
 });
 
 // ─── Rute Autentikasi ─────────────────────────────────────────────────────────
@@ -40,6 +42,14 @@ router.post('/auth/lupa-sandi', batasiPermintaanLupaSandi, validasiLupaSandi, ha
 
 // POST /api/v1/auth/atur-ulang-sandi  → simpan kata sandi baru menggunakan token reset
 router.post('/auth/atur-ulang-sandi', validasiAturUlangSandi, handleAturUlangSandi);
+
+// ─── Rute Motif Batik ─────────────────────────────────────────────────────────
+
+// GET /api/v1/motif  → ambil daftar motif terdaftar urut abjad
+router.get('/motif', verifikasiToken, handleAmbilMotif);
+
+// POST /api/v1/motif  → tambah motif baru
+router.post('/motif', verifikasiToken, validasiMotif, handleTambahMotif);
 
 // ─── Rute Input & Daftar Pesanan ──────────────────────────────────────────────
 

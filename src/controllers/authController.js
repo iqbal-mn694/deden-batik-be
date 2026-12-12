@@ -13,20 +13,23 @@ export const handleLogin = async (req, res, next) => {
     const { username, password } = req.dataLogin;
 
     try {
-        const token = await loginAdmin(username, password);
+        const { token, expiresAt } = await loginAdmin(username, password);
 
         // Kirim token sebagai cookie HttpOnly agar tidak bisa diakses JS di browser
+        /*
         res.cookie('token', token, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',//secure: true, <- nanti pakai yang ini 
-            sameSite: 'strict', // <- sameSite: 'none',  nanti pakai yang ini
+            secure: true, // <- nanti pakai yang ini secure: process.env.NODE_ENV === 'production'
+            sameSite: 'none', // nanti pakai yang ini sameSite: 'strict', 
             maxAge: 8 * 60 * 60 * 1000, // 8 jam dalam milidetik
         });
+        */
 
         return res.status(200).json({
             status: 'berhasil',
-            pesan: 'Login berhasil.', 
-            token, // disertakan juga di body untuk client berbasis API (non-browser)
+            pesan: 'Login berhasil.',
+            token, // disertakan di body untuk client berbasis API (JWT)
+            expiresAt,
         });
     } catch (err) {
         return next(err);
@@ -42,11 +45,13 @@ export const handleLogin = async (req, res, next) => {
  * Menghapus cookie token dari browser.
  */
 export const handleLogout = (req, res) => {
+    /*
     res.clearCookie('token', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production', //secure: true, <- nanti pakai yang ini
-        sameSite: 'strict', // <- sameSite: 'none',  nanti pakai yang ini
+        secure: true, //secure: process.env.NODE_ENV === 'production' //, <- nanti pakai yang ini
+        sameSite: 'none' //sameSite: 'strict', // <- ,  nanti pakai yang ini
     });
+    */
     return res.status(200).json({ status: 'berhasil', pesan: 'Logout berhasil.' });
 };
 
