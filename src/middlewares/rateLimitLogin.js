@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { kirimErrorKontrak } from './errorHandler.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MIDDLEWARE: Pembatasan percobaan login gagal (rate limiter)
@@ -20,9 +21,11 @@ export const batasLoginGagal = rateLimit({
             : Math.ceil(options.windowMs / 1000);
 
         res.setHeader('Retry-After', String(retryAfter));
-        return res.status(options.statusCode).json({
-            message: 'Terlalu banyak percobaan.',
-            retryAfter,
-        });
+        return kirimErrorKontrak(
+            res,
+            options.statusCode || 429,
+            'TOO_MANY_REQUESTS',
+            'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
+        );
     },
 });
