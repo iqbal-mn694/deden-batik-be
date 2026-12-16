@@ -1,120 +1,149 @@
 import {
     ambilPesanan,
+    ambilPesananById,
     simpanPesanan,
     perbaruiPesanan,
     hapusPesananById,
+    ambilOpsiPesanan,
     imporPesananDariFile,
+    ambilTemplateImporCsv,
 } from '../services/pesananService.js';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// HANDLER: Ambil daftar pesanan (filter & paginasi opsional)
-// ─────────────────────────────────────────────────────────────────────────────
+import { skemaImportDataSource } from '../validators/pesananValidator.js';
+import { kirimErrorKontrak } from '../middlewares/errorHandler.js';
 
 /**
- * GET /api/v1/pesanan
- * Query sudah divalidasi oleh middleware validasiQueryPesanan (req.queryPesanan).
+ * GET /api/v1/orders
  */
 export const handleAmbilPesanan = async (req, res, next) => {
     try {
-        const hasil = await ambilPesanan(req.queryPesanan);
-        return res.status(200).json(hasil);
+        const { data, meta } = await ambilPesanan(req.queryPesanan);
+        return res.status(200).json({
+            success: true,
+            data,
+            meta,
+        });
     } catch (err) {
         return next(err);
     }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HANDLER: Tambah pesanan tunggal
-// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/v1/orders/:id
+ */
+export const handleAmbilPesananById = async (req, res, next) => {
+    try {
+        const order = await ambilPesananById(req.idPesanan);
+        return res.status(200).json({
+            success: true,
+            data: order,
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
 
 /**
- * POST /api/v1/pesanan
- * Data sudah divalidasi oleh middleware validasiPesanan (tersedia di req.dataPesanan).
+ * POST /api/v1/orders
  */
 export const handleTambahPesanan = async (req, res, next) => {
     try {
-        const pesananBaru = await simpanPesanan(req.dataPesanan);
+        const order = await simpanPesanan(req.dataPesanan);
         return res.status(201).json({
-            status: 'berhasil',
-            pesan: 'Pesanan berhasil ditambahkan.',
-            data: pesananBaru,
+            success: true,
+            data: order,
         });
     } catch (err) {
         return next(err);
     }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HANDLER: Ubah pesanan tunggal
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
- * PUT /api/v1/pesanan/:id
- * Data sudah divalidasi oleh middleware validasiPesanan (tersedia di req.dataPesanan).
+ * PUT /api/v1/orders/:id
  */
 export const handleUbahPesanan = async (req, res, next) => {
-    const id = req.idPesanan;
-
     try {
-        const pesananDiperbarui = await perbaruiPesanan(id, req.dataPesanan);
-
-        if (!pesananDiperbarui) {
-            return res.status(404).json({
-                status: 'gagal',
-                pesan: `Pesanan dengan id ${id} tidak ditemukan.`,
-            });
-        }
-
+        const order = await perbaruiPesanan(req.idPesanan, req.dataPesanan);
         return res.status(200).json({
-            status: 'berhasil',
-            pesan: 'Pesanan berhasil diperbarui.',
-            data: pesananDiperbarui,
+            success: true,
+            data: order,
         });
     } catch (err) {
         return next(err);
     }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HANDLER: Hapus pesanan tunggal
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
- * DELETE /api/v1/pesanan/:id
- * ID sudah divalidasi oleh middleware validasiId (tersedia di req.idPesanan).
+ * DELETE /api/v1/orders/:id
  */
 export const handleHapusPesanan = async (req, res, next) => {
     try {
-        const pesananTerhapus = await hapusPesananById(req.idPesanan);
-
+        const deleted = await hapusPesananById(req.idPesanan);
         return res.status(200).json({
-            status: 'berhasil',
-            pesan: 'Pesanan berhasil dihapus.',
-            data: pesananTerhapus,
+            success: true,
+            data: deleted,
         });
     } catch (err) {
         return next(err);
     }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HANDLER: Impor massal dari file Excel / CSV
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
- * POST /api/v1/pesanan/impor
- * Mendelegasikan parsing, validasi per baris, dan bulk insert ke pesananService.
+ * GET /api/v1/orders/options
  */
-export const handleImporPesanan = async (req, res, next) => {
+export const handleAmbilOpsiPesanan = async (_req, res, next) => {
     try {
-        const { ringkasan, skipped, detail_gagal } = await imporPesananDariFile(req.file.buffer);
-        return res.status(207).json({
-            status: 'selesai',
-            ringkasan,
-            skipped,
-            detail_gagal,
+        const options = await ambilOpsiPesanan();
+        return res.status(200).json({
+            success: true,
+            data: options,
         });
     } catch (err) {
         return next(err);
     }
+};
+
+/**
+ * POST /api/v1/orders/import
+ */
+export const handleImporPesanan = async (req, res, next) => {
+    try {
+        const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+        const { error, value } = skemaImportDataSource.validate(rawBody, {
+            abortEarly: false,
+            stripUnknown: true,
+        });
+        if (error) {
+            return kirimErrorKontrak(
+                res,
+                400,
+                'VALIDATION_ERROR',
+                error.details[0]?.message || 'Data impor belum valid. Periksa kolom yang ditandai.',
+                error.details.map((d) => ({
+                    field: d.path.join('.') || 'dataSource',
+                    message: d.message,
+                }))
+            );
+        }
+
+        const hasil = await imporPesananDariFile(
+            req.file.buffer,
+            req.file.originalname,
+            value.dataSource
+        );
+        return res.status(200).json({
+            success: true,
+            data: hasil,
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+/**
+ * GET /api/v1/orders/import/template
+ */
+export const handleUnduhTemplateImpor = (_req, res) => {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="template-impor-pesanan.csv"');
+    return res.status(200).send(ambilTemplateImporCsv());
 };

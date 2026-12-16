@@ -66,12 +66,12 @@ export const batasiPermintaanLupaSandi = (req, _res, next) => {
 
     const retryAfter = retryAfterEmail ?? retryAfterIp;
     if (retryAfter !== null) {
-        return next(
-            new TooManyRequestsError(
-                'Terlalu banyak permintaan atur ulang kata sandi. Silakan coba lagi nanti.',
-                retryAfter
-            )
+        const err = new TooManyRequestsError(
+            'Terlalu banyak permintaan atur ulang kata sandi. Silakan coba lagi nanti.',
+            retryAfter
         );
+        err.code = 'TOO_MANY_REQUESTS';
+        return next(err);
     }
 
     return next();

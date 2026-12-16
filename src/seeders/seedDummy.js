@@ -1,41 +1,32 @@
 import 'dotenv/config';
-import bcrypt from 'bcrypt';
 import pool from '../config/db.js';
-import { normalisasiNamaMotif } from '../validator.js';
 
-const DUMMY_MOTIFS = [
-    'parang rusak',
-    'mega mendung',
-    'kawung',
-    'sekar jagad',
-    'sido mukti',
-    'truntum',
+const keTitleCase = (str) =>
+    String(str)
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((kata) => kata.charAt(0).toUpperCase() + kata.slice(1).toLowerCase())
+        .join(' ');
+
+const DUMMY_ORDERS = [
+    { order_date: '2026-01-05', motif: 'Parang Rusak', quantity: 12, customer_city: 'Yogyakarta' },
+    { order_date: '2026-01-12', motif: 'Mega Mendung', quantity: 8, customer_city: 'Cirebon' },
+    { order_date: '2026-01-20', motif: 'Kawung', quantity: 15, customer_city: 'Solo' },
+    { order_date: '2026-02-03', motif: 'Sekar Jagad', quantity: 6, customer_city: 'Jakarta' },
+    { order_date: '2026-02-14', motif: 'Sido Mukti', quantity: 20, customer_city: 'Semarang' },
+    { order_date: '2026-02-22', motif: 'Truntum', quantity: 10, customer_city: 'Bandung' },
+    { order_date: '2026-03-04', motif: 'Parang Rusak', quantity: 5, customer_city: 'Surabaya' },
+    { order_date: '2026-03-18', motif: 'Mega Mendung', quantity: 14, customer_city: 'Bekasi' },
+    { order_date: '2026-04-02', motif: 'Kawung', quantity: 9, customer_city: 'Yogyakarta' },
+    { order_date: '2026-04-15', motif: 'Sido Mukti', quantity: 18, customer_city: 'Solo' },
 ];
-
-const DUMMY_PESANAN = [
-    { tanggal: '2026-01-05', motif: 'parang rusak', jumlah: 12, asal_pelanggan: 'Yogyakarta' },
-    { tanggal: '2026-01-12', motif: 'mega mendung', jumlah: 8, asal_pelanggan: 'Cirebon' },
-    { tanggal: '2026-01-20', motif: 'kawung', jumlah: 15, asal_pelanggan: 'Solo' },
-    { tanggal: '2026-02-03', motif: 'sekar jagad', jumlah: 6, asal_pelanggan: 'Jakarta' },
-    { tanggal: '2026-02-14', motif: 'sido mukti', jumlah: 20, asal_pelanggan: 'Semarang' },
-    { tanggal: '2026-02-22', motif: 'truntum', jumlah: 10, asal_pelanggan: 'Bandung' },
-    { tanggal: '2026-03-04', motif: 'parang rusak', jumlah: 5, asal_pelanggan: 'Surabaya' },
-    { tanggal: '2026-03-18', motif: 'mega mendung', jumlah: 14, asal_pelanggan: 'Bekasi' },
-    { tanggal: '2026-04-02', motif: 'kawung', jumlah: 9, asal_pelanggan: 'Yogyakarta' },
-    { tanggal: '2026-04-15', motif: 'sido mukti', jumlah: 18, asal_pelanggan: 'Solo' },
-];
-
-const DUMMY_ADMIN = {
-    username: 'admin_dummy',
-    email: 'admin.dummy@example.com',
-    password: 'password123',
-};
 
 const jalankanSeedDummy = async () => {
-    const env = process.env.NODE_ENV;
-    if (env !== 'development') {
+    if (process.env.ALLOW_DUMMY_SEED !== 'true') {
         console.error(
-            `Dibatalkan: seed-dummy hanya boleh dijalankan saat NODE_ENV=development (saat ini: "${env ?? 'tidak diset'}").`,
+            'Dibatalkan: seed-dummy hanya boleh dijalankan jika ALLOW_DUMMY_SEED=true.\n'
+            + 'Aktifkan dengan: ALLOW_DUMMY_SEED=true npm run seed-dummy (atau tambahkan ALLOW_DUMMY_SEED=true di .env).',
         );
         process.exitCode = 1;
         await pool.end();
@@ -46,77 +37,36 @@ const jalankanSeedDummy = async () => {
     try {
         await client.query('BEGIN');
 
-        // 1. Seed motif dummy (idempoten)
-        const petaMotif = new Map();
-        let motifBaru = 0;
-
-        for (const namaMentah of DUMMY_MOTIFS) {
-            const nama = normalisasiNamaMotif(namaMentah);
-            const insertRes = await client.query(
-                `INSERT INTO motif (name, data_source)
-                 VALUES ($1, 'dummy')
-                 ON CONFLICT (LOWER(name)) DO NOTHING
-                 RETURNING id`,
-                [nama],
-            );
-
-            if (insertRes.rowCount > 0) {
-                motifBaru += 1;
-                petaMotif.set(nama, insertRes.rows[0].id);
-            } else {
-                const selectRes = await client.query(
-                    'SELECT id FROM motif WHERE LOWER(name) = LOWER($1) LIMIT 1',
-                    [nama],
-                );
-                petaMotif.set(nama, selectRes.rows[0].id);
-            }
-        }
-
-        // 2. Seed pesanan dummy (idempoten berdasarkan tanggal, motif_id, jumlah, asal_pelanggan)
+        // 1. Seed orders dummy (idempoten berdasarkan order_date, motif, quantity, customer_city)
         let pesananBaru = 0;
 
-        for (const item of DUMMY_PESANAN) {
-            const motifId = petaMotif.get(normalisasiNamaMotif(item.motif));
+        for (const item of DUMMY_ORDERS) {
+            const motif = keTitleCase(item.motif);
+            const customerCity = keTitleCase(item.customer_city);
             const cekRes = await client.query(
-                `SELECT id FROM pesanan
-                 WHERE tanggal = $1
-                   AND motif_id = $2
-                   AND jumlah = $3
-                   AND LOWER(asal_pelanggan) = LOWER($4)
+                `SELECT id FROM orders
+                 WHERE order_date = $1
+                   AND LOWER(motif) = LOWER($2)
+                   AND quantity = $3
+                   AND LOWER(customer_city) = LOWER($4)
                  LIMIT 1`,
-                [item.tanggal, motifId, item.jumlah, item.asal_pelanggan],
+                [item.order_date, motif, item.quantity, customerCity],
             );
 
             if (cekRes.rowCount === 0) {
                 await client.query(
-                    `INSERT INTO pesanan (tanggal, motif_id, jumlah, asal_pelanggan, data_source)
+                    `INSERT INTO orders (order_date, motif, quantity, customer_city, data_source)
                      VALUES ($1, $2, $3, $4, 'dummy')`,
-                    [item.tanggal, motifId, item.jumlah, item.asal_pelanggan],
+                    [item.order_date, motif, item.quantity, customerCity],
                 );
                 pesananBaru += 1;
             }
         }
 
-        // 3. Seed akun admin dummy (idempoten)
-        const passwordHash = await bcrypt.hash(DUMMY_ADMIN.password, 10);
-        const userRes = await client.query(
-            `INSERT INTO users (username, email, password_hash)
-             VALUES ($1, $2, $3)
-             ON CONFLICT DO NOTHING
-             RETURNING id`,
-            [DUMMY_ADMIN.username, DUMMY_ADMIN.email, passwordHash],
-        );
-
         await client.query('COMMIT');
 
-        console.log('Seed dummy selesai (NODE_ENV=development):');
-        console.log(`- Motif baru ditambahkan   : ${motifBaru} (total daftar dummy: ${DUMMY_MOTIFS.length})`);
-        console.log(`- Pesanan baru ditambahkan : ${pesananBaru} (total daftar dummy: ${DUMMY_PESANAN.length})`);
-        console.log(
-            userRes.rowCount > 0
-                ? `- Akun admin dummy dibuat  : username="${DUMMY_ADMIN.username}", password="${DUMMY_ADMIN.password}"`
-                : `- Akun admin dummy         : sudah ada (dilewati)`,
-        );
+        console.log('Seed dummy selesai (ALLOW_DUMMY_SEED=true):');
+        console.log(`- Orders baru ditambahkan  : ${pesananBaru} (total daftar dummy: ${DUMMY_ORDERS.length})`);
     } catch (err) {
         await client.query('ROLLBACK');
         console.error('Gagal menjalankan seed dummy:', err.message);
