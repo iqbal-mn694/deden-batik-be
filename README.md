@@ -51,22 +51,21 @@ PGDATABASE=
 PGPORT=
 
 JWT_SECRET=
-JWT_EXPIRES_IN=
+JWT_EXPIRES_IN=8h
 
-ADMIN_USERNAME=
-ADMIN_PASSWORD_HASH=
 DATABASE_URL=
 NODE_ENV=
 FRONTEND_URL=
 CORS_ORIGIN=
 
-
-
 AI_SERVICE_URL=
 AI_SERVICE_KEY=
 
-# Sumber data prediksi: real (default) | all
-FORECAST_DATA_SOURCE=
+# Sumber data prediksi: real (default, wajib di produksi) | all (hanya dev)
+FORECAST_DATA_SOURCE=real
+
+# Hanya untuk database dev lokal: set true agar npm run seed-dummy dapat berjalan
+# ALLOW_DUMMY_SEED=true
 ```
 
 > **Catatan:** Server akan berhenti (`process.exit(1)`) jika variabel `JWT_SECRET`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGDATABASE`, atau `PGPORT` kosong saat startup.
@@ -87,11 +86,13 @@ npm run migrate up
 
 ### 5. Buat akun admin
 
+Jalankan perintah interaktif berikut untuk membuat akun admin pertama (atau me-reset password admin):
+
 ```bash
-npm run reset-password -- --username admin --password sandi-aman-minimal-8-karakter
+npm run reset-password
 ```
 
-Perintah ini membuat akun admin baru atau me-reset sandi akun yang sudah ada. Setelah login, admin akan diminta mengganti sandi lewat `PUT /api/v1/auth/password`.
+Skrip akan meminta konfirmasi, membuat password sementara acak 12 karakter, menyimpan hash-nya dengan `must_change_password = true`, dan menampilkan password sementara **sekali** di terminal. Anda juga dapat menentukan argumen langsung via `--username` dan `--password`. Setelah login, admin wajib mengganti password lewat `PUT /api/v1/auth/password`.
 
 ---
 
@@ -172,7 +173,7 @@ Tambahkan `ALLOW_DUMMY_SEED=true` di `.env`, lalu:
 npm run seed-dummy
 ```
 
-Seeder membuat akun `admin_dummy` dengan sandi `password123` dan orders dummy. Seeder bersifat idempoten — aman dijalankan berulang kali.
+Seeder hanya menambahkan data `orders` dummy (`data_source = 'dummy'`) untuk keperluan pengembangan/pengujian lokal. Seeder bersifat idempoten — aman dijalankan berulang kali.
 
 ---
 
@@ -182,15 +183,15 @@ Seeder membuat akun `admin_dummy` dengan sandi `password123` dan orders dummy. S
 backend-batik-deden/
 ├── .env.example                  # Template variabel lingkungan
 ├── package.json
+├── daftar-file-js.txt            # Daftar seluruh file JavaScript dan fungsinya
 ├── migrations/                   # Migrasi database (node-pg-migrate)
-├── docs/api/                     # Kontrak API (OpenAPI YAML + catatan implementasi)
 └── src/
     ├── server.js                 # Entry point
     ├── app.js                    # Inisialisasi Express, CORS, Swagger UI
     ├── config/
     │   ├── db.js                 # PostgreSQL connection pool
     │   ├── aiClient.js           # HTTP client ke layanan AI
-    │   └── email.js              # Transport SMTP (nodemailer)
+    │   └── swagger.js            # Spesifikasi OpenAPI 3.1 untuk Swagger UI
     ├── routes/router.js          # Definisi semua endpoint /api/v1
     ├── controllers/              # Handler request per fitur
     ├── services/                 # Logika bisnis per fitur
@@ -208,11 +209,13 @@ backend-batik-deden/
 
 Base URL: `http://localhost:3000/api/v1`
 
-Semua endpoint kecuali `GET /health`, `POST /auth/login`, `POST /auth/lupa-sandi`, dan `POST /auth/atur-ulang-sandi` memerlukan header:
+Semua endpoint kecuali `GET /health` dan `POST /auth/login` memerlukan header:
 
 ```
 Authorization: Bearer <accessToken>
 ```
+
+> **Catatan:** Selama `user.mustChangePassword` bernilai `true`, seluruh endpoint selain `POST /auth/login`, `GET /auth/me`, `PUT /auth/password`, dan `GET /health` akan menolak permintaan dengan `403 PASSWORD_CHANGE_REQUIRED`.
 
 ### Autentikasi
 
@@ -221,9 +224,7 @@ Authorization: Bearer <accessToken>
 | `POST` | `/auth/login` | ✗ | Login dengan `username` & `password` |
 | `POST` | `/auth/logout` | ✓ | Cabut token aktif |
 | `GET` | `/auth/me` | ✓ | Profil admin yang sedang login |
-| `PUT` | `/auth/password` | ✓ | Ganti kata sandi |
-| `POST` | `/auth/lupa-sandi` | ✗ | Kirim tautan reset ke email |
-| `POST` | `/auth/atur-ulang-sandi` | ✗ | Atur ulang sandi dengan token reset |
+| `PUT` | `/auth/password` | ✓ | Ganti kata sandi (mengeluarkan token baru) |
 
 ### Orders
 
@@ -250,4 +251,4 @@ Authorization: Bearer <accessToken>
 | `GET` | `/summary/:id` | ✓ | Detail satu ringkasan |
 | `GET` | `/health` | ✗ | Status server, database, dan AI service |
 
-Dokumentasi lengkap tersedia di `docs/api/backend.openapi.yaml` dan Swagger UI (`/api-docs`).
+Dokumentasi interaktif lengkap tersedia di Swagger UI (`/api-docs`), dengan spesifikasi OpenAPI pada `src/config/swagger.js`.

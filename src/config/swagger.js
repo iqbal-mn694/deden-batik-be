@@ -160,9 +160,8 @@ const swaggerDocument = {
                                 type: 'object',
                                 required: ['currentPassword', 'newPassword'],
                                 properties: {
-                                    currentPassword: { type: 'string', format: 'password', example: 'SandiLama123!' },
-                                    newPassword: { type: 'string', format: 'password', minLength: 8, example: 'SandiBaru123!' },
-                                    confirmPassword: { type: 'string', format: 'password', minLength: 8, example: 'SandiBaru123!' },
+                                    currentPassword: { type: 'string', format: 'password', example: 'Sementara-7Hq2' },
+                                    newPassword: { type: 'string', format: 'password', minLength: 8, maxLength: 72, example: 'batik-deden-2026' },
                                 },
                             },
                         },
@@ -172,64 +171,10 @@ const swaggerDocument = {
                     200: { description: 'Password updated and new access token issued' },
                     400: { description: 'Validation error or incorrect current password', content: { 'application/json': { schema: errorEnvelopeRef } } },
                     401: { description: 'Unauthorized', content: { 'application/json': { schema: errorEnvelopeRef } } },
-                },
-            },
-        },
-        /* [DINONAKTIFKAN v0.2.0] Lupa kata sandi diganti menjadi npm run reset-password oleh pengelola
-        '/auth/lupa-sandi': {
-            post: {
-                tags: ['Auth'],
-                summary: 'Request password reset link via email',
-                security: [],
-                requestBody: {
-                    required: true,
-                    content: {
-                        'application/json': {
-                            schema: {
-                                type: 'object',
-                                required: ['email'],
-                                properties: {
-                                    email: { type: 'string', format: 'email', example: 'admin@batikdeden.com' },
-                                },
-                            },
-                        },
-                    },
-                },
-                responses: {
-                    200: { description: 'Request processed (identical response whether email exists or not)' },
-                    400: { description: 'Validation error', content: { 'application/json': { schema: errorEnvelopeRef } } },
                     429: { description: 'Too many requests', content: { 'application/json': { schema: errorEnvelopeRef } } },
                 },
             },
         },
-        '/auth/atur-ulang-sandi': {
-            post: {
-                tags: ['Auth'],
-                summary: 'Reset password using one-time token',
-                security: [],
-                requestBody: {
-                    required: true,
-                    content: {
-                        'application/json': {
-                            schema: {
-                                type: 'object',
-                                required: ['token', 'password'],
-                                properties: {
-                                    token: { type: 'string', example: 'a1b2c3d4...' },
-                                    password: { type: 'string', format: 'password', minLength: 8, example: 'SandiBaru123!' },
-                                    confirmPassword: { type: 'string', format: 'password', minLength: 8, example: 'SandiBaru123!' },
-                                },
-                            },
-                        },
-                    },
-                },
-                responses: {
-                    200: { description: 'Password updated' },
-                    400: { description: 'Invalid/expired token or validation error', content: { 'application/json': { schema: errorEnvelopeRef } } },
-                },
-            },
-        },
-        */
         '/orders': {
             get: {
                 tags: ['Orders'],
@@ -378,8 +323,8 @@ const swaggerDocument = {
                 parameters: [
                     { name: 'seriesId', in: 'query', schema: { type: 'string' } },
                     { name: 'granularity', in: 'query', schema: { type: 'string', enum: ['month', 'week'], default: 'month' } },
-                    { name: 'horizon', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 4, default: 3 } },
-                    { name: 'historyMonths', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 36, default: 12 } },
+                    { name: 'horizon', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 4 } },
+                    { name: 'historyPoints', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 104 } },
                 ],
                 responses: { 200: { description: 'Forecast result' } },
             },

@@ -1,8 +1,20 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import readline from 'readline/promises';
 import { stdin as input, stdout as output } from 'process';
 import bcrypt from 'bcrypt';
 import pool from '../config/db.js';
+
+const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+
+const buatPasswordSementara = (panjang = 12) => {
+    const bytes = crypto.randomBytes(panjang);
+    let hasil = '';
+    for (let i = 0; i < panjang; i += 1) {
+        hasil += CHARS[bytes[i] % CHARS.length];
+    }
+    return hasil;
+};
 
 const parseArgs = (argv) => {
     const args = { username: null, password: null, displayName: null };
@@ -38,6 +50,7 @@ const main = async () => {
     const parsed = parseArgs(process.argv.slice(2));
     let { username, password, displayName } = parsed;
 
+    let generatedPassword = false;
     if (!username || !password) {
         const rl = readline.createInterface({ input, output });
         try {
@@ -46,8 +59,16 @@ const main = async () => {
                 username = ans.trim() || 'admin';
             }
             if (!password) {
-                const ans = await rl.question('Kata sandi baru (minimal 8 karakter): ');
-                password = ans;
+                const konfirmasi = await rl.question(
+                    `Reset/buat akun "${username}" dengan password sementara acak 12 karakter? (y/N): `
+                );
+                if (!/^y(a|es)?$/i.test(konfirmasi.trim())) {
+                    console.log('Dibatalkan.');
+                    await pool.end();
+                    return;
+                }
+                password = buatPasswordSementara(12);
+                generatedPassword = true;
             }
         } finally {
             rl.close();
@@ -86,6 +107,9 @@ const main = async () => {
 
         const admin = result.rows[0];
         console.log(`Akun admin "${admin.username}" berhasil dibuat/direset (must_change_password=${admin.must_change_password}).`);
+        if (generatedPassword) {
+            console.log(`Password sementara (tampil sekali, jangan simpan ke log): ${password}`);
+        }
         console.log('Admin wajib mengganti kata sandi lewat PUT /api/v1/auth/password setelah login.');
     } catch (err) {
         console.error('Gagal mereset akun admin:', err.message);

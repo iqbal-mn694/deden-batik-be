@@ -1,19 +1,8 @@
-import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
 import { AuthenticationError } from '../exceptions/AuthenticationError.js';
 import { KontrakError } from '../middlewares/errorHandler.js';
-import {
-    cariUserBerdasarkanEmail,
-    simpanTokenReset,
-    hanguskanTokenAktifUser,
-    cariTokenValidBerdasarkanHash,
-    tandaiTokenTerpakai,
-    ubahPasswordUser,
-    hapusTokenKedaluwarsa,
-} from '../repositories/adminRepository.js';
-import { kirimEmailResetSandi } from './emailService.js';
 
 /**
  * Membuat accessToken JWT, expiresAt, dan objek user untuk respons autentikasi.
@@ -105,7 +94,7 @@ export const ubahSandiAdmin = async (adminId, currentPassword, newPassword) => {
         throw new KontrakError(
             400,
             'VALIDATION_ERROR',
-            'Password lama salah.',
+            'Password belum bisa diganti. Periksa kolom yang ditandai.',
             [{ field: 'currentPassword', message: 'Password lama salah.' }]
         );
     }
@@ -114,8 +103,8 @@ export const ubahSandiAdmin = async (adminId, currentPassword, newPassword) => {
         throw new KontrakError(
             400,
             'VALIDATION_ERROR',
-            'Kata sandi baru tidak boleh sama dengan kata sandi lama.',
-            [{ field: 'newPassword', message: 'Kata sandi baru tidak boleh sama dengan kata sandi lama.' }]
+            'Password belum bisa diganti. Periksa kolom yang ditandai.',
+            [{ field: 'newPassword', message: 'Password baru harus berbeda dari password lama.' }]
         );
     }
 
@@ -171,92 +160,3 @@ export const isTokenRevoked = (token) => {
     }
     return true;
 };
-
-// [DINONAKTIFKAN v0.2.0] Lupa kata sandi diganti menjadi npm run reset-password oleh pengelola
-// /**
-//  * Memproses permintaan lupa kata sandi.
-//  * Jika email terdaftar milik admin, membuat token sekali pakai, menyimpan hash SHA-256 ke DB,
-//  * menghanguskan token aktif sebelumnya, dan mengirim tautan reset ke email.
-//  * Tidak membocorkan apakah email terdaftar atau tidak.
-//  */
-// export const requestLupaSandi = async (email) => {
-//     await hapusTokenKedaluwarsa();
-//
-//     const user = await cariUserBerdasarkanEmail(email);
-//     if (!user) {
-//         return;
-//     }
-//
-//     const token = crypto.randomBytes(32).toString('hex');
-//     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-//     const expiresMinutes = Math.max(1, Number(process.env.RESET_TOKEN_EXPIRES_MINUTES) || 15);
-//     const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000);
-//
-//     const client = await pool.connect();
-//     try {
-//         await client.query('BEGIN');
-//         await hanguskanTokenAktifUser(user.id, client);
-//         await simpanTokenReset({ userId: user.id, tokenHash, expiresAt }, client);
-//         await client.query('COMMIT');
-//     } catch (err) {
-//         await client.query('ROLLBACK');
-//         throw err;
-//     } finally {
-//         client.release();
-//     }
-//
-//     const baseUrl = (process.env.FRONTEND_URL || process.env.CORS_ORIGIN || '').replace(/\/+$/, '');
-//     const resetLink = `${baseUrl}/atur-ulang-sandi?token=${token}`;
-//
-//     kirimEmailResetSandi({
-//         to: user.email,
-//         username: user.username,
-//         resetLink,
-//         expiresMinutes,
-//     }).catch((err) => {
-//         console.error('Gagal mengirim email reset kata sandi:', err.message);
-//     });
-// };
-//
-// /**
-//  * Memvalidasi token reset, menyimpan kata sandi baru (bcrypt), lalu mematikan token.
-//  */
-// export const aturUlangSandi = async (token, passwordBaru) => {
-//     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-//     const passwordHash = await bcrypt.hash(passwordBaru, 10);
-//
-//     const client = await pool.connect();
-//     try {
-//         await client.query('BEGIN');
-//
-//         const resetRow = await cariTokenValidBerdasarkanHash(tokenHash, client);
-//         if (!resetRow) {
-//             throw new KontrakError(
-//                 400,
-//                 'VALIDATION_ERROR',
-//                 'Token atur ulang kata sandi tidak valid atau sudah kedaluwarsa.',
-//                 [{ field: 'token', message: 'Token tidak valid atau sudah kedaluwarsa.' }]
-//             );
-//         }
-//
-//         const ditandai = await tandaiTokenTerpakai(resetRow.id, client);
-//         if (!ditandai) {
-//             throw new KontrakError(
-//                 400,
-//                 'VALIDATION_ERROR',
-//                 'Token atur ulang kata sandi sudah pernah digunakan.',
-//                 [{ field: 'token', message: 'Token sudah pernah digunakan.' }]
-//             );
-//         }
-//
-//         await ubahPasswordUser(resetRow.user_id, passwordHash, client);
-//         await hanguskanTokenAktifUser(resetRow.user_id, client);
-//
-//         await client.query('COMMIT');
-//     } catch (err) {
-//         await client.query('ROLLBACK');
-//         throw err;
-//     } finally {
-//         client.release();
-//     }
-// };

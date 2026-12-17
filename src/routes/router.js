@@ -80,7 +80,8 @@ protectedRouter.post('/auth/logout', handleLogout);
 protectedRouter.get('/auth/me', handleGetMe);
 protectedRouter.put(
     '/auth/password',
-    validate(skemaUbahSandi, 'body', 'dataUbahSandi', 'Data kata sandi tidak valid.'),
+    validate(skemaUbahSandi, 'body', 'dataUbahSandi', 'Password belum bisa diganti. Periksa kolom yang ditandai.'),
+    batasLoginGagal,
     handleUbahSandi
 );
 

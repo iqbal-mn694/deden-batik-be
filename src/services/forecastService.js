@@ -12,7 +12,7 @@ import {
     ambilDetailForecastRun,
 } from '../repositories/forecastRepository.js';
 
-const MIN_POINTS_REQUIRED = 6;
+const minPointsForGranularity = (granularity) => (granularity === 'week' ? 12 : 6);
 const DEBOUNCE_MS = 10000;
 const AI_FORECAST_TIMEOUT_MS = 30000;
 
@@ -185,12 +185,14 @@ const jalankanProsesForecastDiBackground = async (runId, granularity, horizon) =
             return false;
         }
 
+        const minPointsRequired = minPointsForGranularity(granularity);
         const aiPayload = {
+            granularity,
             horizon,
             series: seriesList.map((s) => ({
                 series_id: s.seriesId,
                 history: s.history.map((pt) => ({
-                    month: pt.period,
+                    period: pt.period,
                     quantity: pt.quantity,
                 })),
             })),
@@ -205,10 +207,10 @@ const jalankanProsesForecastDiBackground = async (runId, granularity, horizon) =
                 seriesId: s.seriesId,
                 label: s.label,
                 type: s.type,
-                status: resItem?.status ?? (s.history.length >= MIN_POINTS_REQUIRED ? 'ok' : 'insufficient_data'),
-                pointsAvailable: resItem?.months_available ?? s.history.length,
+                status: resItem?.status ?? (s.history.length >= minPointsRequired ? 'ok' : 'insufficient_data'),
+                pointsAvailable: resItem?.points_available ?? resItem?.months_available ?? s.history.length,
                 forecast: (resItem?.forecast ?? []).map((pt) => ({
-                    period: pt.month,
+                    period: pt.period ?? pt.month,
                     value: pt.value,
                     lower: pt.lower,
                     upper: pt.upper,
@@ -307,9 +309,13 @@ export const jadwalkanRefreshForecastDebounce = () => {
 export const ambilForecastTersimpan = async ({
     seriesId,
     granularity = 'month',
-    horizon = 3,
-    historyMonths = 12,
+    horizon,
+    historyPoints,
 }) => {
+    const resolvedHorizon = horizon ?? (granularity === 'week' ? 4 : 3);
+    const resolvedHistoryPoints = historyPoints ?? (granularity === 'week' ? 26 : 12);
+    const minPointsRequired = minPointsForGranularity(granularity);
+
     const run = await ambilForecastRunTerbaru(granularity);
     if (!run) {
         throw new KontrakError(
@@ -337,8 +343,8 @@ export const ambilForecastTersimpan = async ({
 
     const series = detailSeries.map((s) => {
         const rawActual = aktualMap.get(s.seriesId) ?? [];
-        const slicedActual = rawActual.slice(-historyMonths).map((pt) => ({
-            month: pt.period,
+        const slicedActual = rawActual.slice(-resolvedHistoryPoints).map((pt) => ({
+            period: pt.period,
             quantity: pt.quantity,
         }));
 
@@ -347,11 +353,11 @@ export const ambilForecastTersimpan = async ({
             label: s.label,
             type: s.type,
             status: s.status,
-            monthsAvailable: s.pointsAvailable,
-            minMonthsRequired: MIN_POINTS_REQUIRED,
+            pointsAvailable: s.pointsAvailable,
+            minPointsRequired,
             actual: slicedActual,
-            forecast: s.forecast.slice(0, horizon).map((pt) => ({
-                month: pt.period,
+            forecast: s.forecast.slice(0, resolvedHorizon).map((pt) => ({
+                period: pt.period,
                 value: pt.value,
                 lower: pt.lower,
                 upper: pt.upper,
@@ -360,6 +366,7 @@ export const ambilForecastTersimpan = async ({
     });
 
     return {
+        granularity,
         generatedAt: new Date(run.finished_at || run.created_at).toISOString(),
         stale: Number(run.source_data_version) < currentVersion,
         model: {
@@ -367,7 +374,7 @@ export const ambilForecastTersimpan = async ({
             version: run.model_version ?? 'unknown',
             intervalMethod: run.interval_method ?? 'unknown',
         },
-        lastActualMonth: run.last_actual_period ?? aktualData.lastActualPeriod ?? '',
+        lastActualPeriod: run.last_actual_period ?? aktualData.lastActualPeriod ?? '',
         series,
     };
 };

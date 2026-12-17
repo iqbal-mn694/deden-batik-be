@@ -48,7 +48,7 @@ export const verifikasiTokenKontrak = async (req, res, next) => {
                 res,
                 403,
                 'PASSWORD_CHANGE_REQUIRED',
-                'Anda harus mengganti kata sandi terlebih dahulu.'
+                'Buat password baru terlebih dahulu.'
             );
         }
 
