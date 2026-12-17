@@ -24,6 +24,24 @@ const buatLabelBulan = (yyyyMm) => {
     return `${NAMA_BULAN_ID[m - 1] ?? yyyyMm} ${y}`;
 };
 
+const buatLabelPeriodForecast = (period, granularity) => {
+    if (granularity !== 'week') {
+        return buatLabelBulan(period);
+    }
+    const match = /^(\d{4})-W(\d{2})$/.exec(period);
+    if (!match) return period;
+    const year = Number(match[1]);
+    const week = Number(match[2]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const jan4Day = jan4.getUTCDay() || 7;
+    const mondayWeek1 = new Date(jan4.getTime() - (jan4Day - 1) * 86400000);
+    const monday = new Date(mondayWeek1.getTime() + (week - 1) * 7 * 86400000);
+    const d = monday.getUTCDate();
+    const mName = NAMA_BULAN_ID[monday.getUTCMonth()] ?? '';
+    const y = monday.getUTCFullYear();
+    return `minggu ${d} ${mName} ${y}`;
+};
+
 const buatLabelPeriode = (from, to) => {
     const ymFrom = from.slice(0, 7);
     const ymTo = to.slice(0, 7);
@@ -62,9 +80,9 @@ const buatTeksTemplateLokal = (periodLabel, facts) => {
 
     if (forecastUtama) {
         const arah = hitungArahTren(forecastUtama.value, forecastUtama.lastActualQuantity);
-        const labelBulanDepan = buatLabelBulan(forecastUtama.nextMonth);
+        const labelPeriodeDepan = buatLabelPeriodForecast(forecastUtama.nextPeriod, forecastUtama.granularity);
         bagian.push(
-            `Perkiraan ${forecastUtama.label} pada ${labelBulanDepan}: sekitar ${forecastUtama.lower}–${forecastUtama.upper} potong (cenderung ${arah}).`
+            `Perkiraan ${forecastUtama.label} pada ${labelPeriodeDepan}: sekitar ${forecastUtama.lower}–${forecastUtama.upper} potong (cenderung ${arah}).`
         );
     }
 
@@ -81,36 +99,39 @@ const buatRekomendasiTemplateLokal = (facts) => {
     const topMotif = facts.topMotifs?.[0];
     const topCity = facts.topCities?.[0];
 
-    if (forecastUtama) {
-        const arah = hitungArahTren(forecastUtama.value, forecastUtama.lastActualQuantity);
-        const labelBulanDepan = buatLabelBulan(forecastUtama.nextMonth);
+    const motifForecast = facts.forecasts?.find((f) => f.seriesId !== 'total' && f.seriesId !== 'lainnya') ?? forecastUtama;
+    if (motifForecast) {
+        const arah = hitungArahTren(motifForecast.value, motifForecast.lastActualQuantity);
+        const labelPeriodeDepan = buatLabelPeriodForecast(motifForecast.nextPeriod, motifForecast.granularity);
         if (arah === 'naik') {
             rekomendasi.push(
-                `Siapkan stok dan jadwal produksi lebih awal untuk ${forecastUtama.label} menjelang ${labelBulanDepan} karena permintaan diperkirakan naik (${forecastUtama.lower}–${forecastUtama.upper} potong).`
+                `Siapkan stok ${motifForecast.label} lebih banyak untuk ${labelPeriodeDepan}: perkiraan ${motifForecast.lower}–${motifForecast.upper} potong.`
             );
         } else if (arah === 'turun') {
             rekomendasi.push(
-                `Kendalikan produksi ${forecastUtama.label} untuk ${labelBulanDepan} (perkiraan ${forecastUtama.lower}–${forecastUtama.upper} potong, cenderung turun) agar stok tidak menumpuk.`
+                `Permintaan ${motifForecast.label} diperkirakan turun (${motifForecast.lower}–${motifForecast.upper} potong). Tahan produksi baru dan habiskan stok yang ada dulu.`
             );
         } else {
             rekomendasi.push(
-                `Pertahankan kapasitas produksi ${forecastUtama.label} untuk ${labelBulanDepan} di kisaran ${forecastUtama.lower}–${forecastUtama.upper} potong sesuai tren stabil.`
+                `Pertahankan kapasitas produksi ${motifForecast.label} untuk ${labelPeriodeDepan} di kisaran ${motifForecast.lower}–${motifForecast.upper} potong sesuai tren stabil.`
             );
         }
     }
 
-    if (topMotif) {
+    if (topCity && topCity.share >= 0.5) {
+        const persenKota = (Math.round(topCity.share * 1000) / 10).toFixed(1).replace('.', ',');
+        rekomendasi.push(
+            `Sebagian besar pesanan dari ${topCity.customerCity} (${persenKota}%). Prioritaskan promosi dan pengiriman ke ${topCity.customerCity}.`
+        );
+    } else if (topMotif) {
         const persenMotif = Math.round(topMotif.share * 1000) / 10;
         rekomendasi.push(
             `Prioritaskan ketersediaan bahan baku untuk motif ${topMotif.motif} yang menjadi penyumbang permintaan tertinggi (${topMotif.quantity} potong, ${persenMotif}%).`
         );
     }
 
-    if (topCity) {
-        const persenKota = Math.round(topCity.share * 1000) / 10;
-        rekomendasi.push(
-            `Fokuskan koordinasi pengiriman dan stok ke ${topCity.customerCity} sebagai asal pesanan terbanyak (${persenKota}%).`
-        );
+    if (!forecastUtama) {
+        rekomendasi.push('Catat setiap nota di aplikasi secara rutin supaya prediksi bisa dibuat.');
     }
 
     if (facts.dataSource !== 'real') {
@@ -141,15 +162,15 @@ const formatSummaryRow = (row) => ({
     createdAt: new Date(row.created_at).toISOString(),
 });
 
-const ambilFactsForecastOk = async () => {
-    const run = await ambilForecastRunTerbaru('month');
+const ambilFactsForecastUntukGranularity = async (granularity) => {
+    const run = await ambilForecastRunTerbaru(granularity);
     if (!run) {
         return { forecastRunId: null, forecasts: [] };
     }
 
     const [detailSeries, aktualData] = await Promise.all([
         ambilDetailForecastRun(run.id),
-        susunDeretWaktuAktual('month'),
+        susunDeretWaktuAktual(granularity),
     ]);
 
     const aktualMap = new Map(aktualData.seriesList.map((s) => [s.seriesId, s.history]));
@@ -164,8 +185,9 @@ const ambilFactsForecastOk = async () => {
         forecasts.push({
             seriesId: s.seriesId,
             label: s.label,
+            granularity,
             lastActualQuantity,
-            nextMonth: nextPt.period,
+            nextPeriod: nextPt.period,
             value: nextPt.value,
             lower: nextPt.lower,
             upper: nextPt.upper,
@@ -175,6 +197,18 @@ const ambilFactsForecastOk = async () => {
     }
 
     return { forecastRunId: run.id, forecasts };
+};
+
+const ambilFactsForecastOk = async () => {
+    const bulanan = await ambilFactsForecastUntukGranularity('month');
+    if (bulanan.forecasts.length > 0) {
+        return bulanan;
+    }
+    const mingguan = await ambilFactsForecastUntukGranularity('week');
+    if (mingguan.forecasts.length > 0) {
+        return mingguan;
+    }
+    return { forecastRunId: bulanan.forecastRunId ?? mingguan.forecastRunId ?? null, forecasts: [] };
 };
 
 /**
@@ -259,8 +293,9 @@ export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
             forecasts: factsCamel.forecasts.map((f) => ({
                 series_id: f.seriesId,
                 label: f.label,
+                granularity: f.granularity,
                 last_actual_quantity: f.lastActualQuantity,
-                next_month: f.nextMonth,
+                next_period: f.nextPeriod,
                 value: f.value,
                 lower: f.lower,
                 upper: f.upper,

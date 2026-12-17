@@ -3,9 +3,6 @@ import {
     logoutAdmin,
     ambilProfilAdmin,
     ubahSandiAdmin,
-    // [DINONAKTIFKAN v0.2.0]
-    // requestLupaSandi,
-    // aturUlangSandi,
 } from '../services/authService.js';
 
 /**
@@ -82,42 +79,3 @@ export const handleUbahSandi = async (req, res, next) => {
         return next(err);
     }
 };
-
-// [DINONAKTIFKAN v0.2.0] Lupa kata sandi diganti menjadi npm run reset-password oleh pengelola
-// /**
-//  * POST /api/v1/auth/lupa-sandi
-//  */
-// export const handleLupaSandi = async (req, res, next) => {
-//     const { email } = req.dataLupaSandi;
-//
-//     try {
-//         await requestLupaSandi(email);
-//         return res.status(200).json({
-//             success: true,
-//             data: {
-//                 message: 'Jika email terdaftar, tautan atur ulang kata sandi telah dikirim ke email Anda.',
-//             },
-//         });
-//     } catch (err) {
-//         return next(err);
-//     }
-// };
-//
-// /**
-//  * POST /api/v1/auth/atur-ulang-sandi
-//  */
-// export const handleAturUlangSandi = async (req, res, next) => {
-//     const { token, password } = req.dataAturUlangSandi;
-//
-//     try {
-//         await aturUlangSandi(token, password);
-//         return res.status(200).json({
-//             success: true,
-//             data: {
-//                 message: 'Kata sandi berhasil diperbarui. Silakan login kembali.',
-//             },
-//         });
-//     } catch (err) {
-//         return next(err);
-//     }
-// };
