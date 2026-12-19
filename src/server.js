@@ -4,11 +4,14 @@ import { cekKoneksiDatabase } from './config/db.js';
 
 const ENV_WAJIB = [
     'JWT_SECRET',
+    'DATABASE_URL',
+    /*
     'PGUSER',
     'PGPASSWORD',
     'PGHOST',
     'PGDATABASE',
     'PGPORT',
+    */
 ];
 
 const envKosong = ENV_WAJIB.filter((kunci) => !process.env[kunci] || process.env[kunci].trim() === '');
