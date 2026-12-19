@@ -127,7 +127,7 @@ const buatRekomendasiTemplateLokal = (facts) => {
     }
 
     if (!forecastUtama) {
-        rekomendasi.push('Catat setiap nota di aplikasi secara rutin supaya prediksi bisa dibuat.');
+        rekomendasi.push('Catat setiap pesanan di aplikasi secara rutin supaya prediksi bisa dibuat.');
     }
 
     return rekomendasi.slice(0, 3);
