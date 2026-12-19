@@ -11,15 +11,37 @@ export class AiServiceError extends Error {
 }
 
 /**
+ * Alamat dan API key layanan AI per jenis layanan.
+ * Ringkasan (Gemini) boleh berada di host lain dari prediksi (LSTM), jadi punya env sendiri.
+ *
+ * @param {'forecast'|'summary'} layanan
+ * @returns {{ baseUrl: string|undefined, apiKey: string|undefined }}
+ */
+export const ambilKonfigurasiAi = (layanan = 'forecast') => {
+    const forecastUrl = process.env.AI_SERVICE_URL?.trim() || undefined;
+    const forecastKey = process.env.AI_SERVICE_KEY?.trim() || undefined;
+    if (layanan === 'summary') {
+        const summaryUrl = process.env.AI_SUMMARY_URL?.trim();
+        if (summaryUrl) {
+            return { baseUrl: summaryUrl, apiKey: process.env.AI_SUMMARY_KEY?.trim() || undefined };
+        }
+    }
+    return { baseUrl: forecastUrl, apiKey: forecastKey };
+};
+
+/**
  * Mengirim request POST JSON ke layanan AI internal dengan header X-API-Key dan timeout.
  *
  * @param {string} path - Path endpoint AI service (mis. '/forecast' atau '/summary').
  * @param {object} body - Payload snake_case sesuai kontrak ai-service.openapi.yaml.
  * @param {number} timeoutMs - Batas waktu tunggu dalam milidetik.
+ * @param {'forecast'|'summary'} [layanan='forecast'] - Layanan tujuan. Prediksi memakai
+ *   AI_SERVICE_URL (ML service LSTM). Ringkasan memakai AI_SUMMARY_URL (layanan Gemini) bila diisi,
+ *   selain itu ikut AI_SERVICE_URL.
  * @returns {Promise<object>} Respons JSON dari layanan AI.
  */
-export const panggilAiService = async (path, body, timeoutMs) => {
-    const baseUrl = process.env.AI_SERVICE_URL?.trim();
+export const panggilAiService = async (path, body, timeoutMs, layanan = 'forecast') => {
+    const { baseUrl, apiKey } = ambilKonfigurasiAi(layanan);
     if (!baseUrl) {
         throw new AiServiceError(
             'AI_SERVICE_UNAVAILABLE',
@@ -30,8 +52,8 @@ export const panggilAiService = async (path, body, timeoutMs) => {
 
     const url = `${baseUrl.replace(/\/+$/, '')}${path}`;
     const headers = { 'Content-Type': 'application/json' };
-    if (process.env.AI_SERVICE_KEY?.trim()) {
-        headers['X-API-Key'] = process.env.AI_SERVICE_KEY.trim();
+    if (apiKey) {
+        headers['X-API-Key'] = apiKey;
     }
 
     let response;

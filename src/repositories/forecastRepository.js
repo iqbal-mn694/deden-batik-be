@@ -63,7 +63,18 @@ export const ambilForecastRunTerbaru = async (granularity = 'month') => {
     return result.rows[0] ?? null;
 };
 
+// Run yang masih 'running' lebih lama dari ini dianggap mati di tengah jalan (mis. function
+// serverless dihentikan saat timeout). Tanpa ini, unique index forecast_runs_one_running_idx
+// menolak semua refresh berikutnya selamanya.
+const BATAS_RUN_MACET_MENIT = 5;
+
 export const cekForecastSedangBerjalan = async () => {
+    await pool.query({
+        text: `UPDATE forecast_runs
+               SET status = 'failed', error_code = 'AI_SERVICE_TIMEOUT', finished_at = now()
+               WHERE status = 'running' AND created_at < now() - make_interval(mins => $1)`,
+        values: [BATAS_RUN_MACET_MENIT],
+    });
     const result = await pool.query(
         `SELECT id FROM forecast_runs WHERE status = 'running' LIMIT 1`
     );

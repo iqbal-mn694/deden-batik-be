@@ -1,4 +1,5 @@
 import { panggilAiService } from '../config/aiClient.js';
+import { jalankanDiBackground } from '../config/background.js';
 import { KontrakError } from '../middlewares/errorHandler.js';
 import {
     ambilDatasetVersion,
@@ -23,6 +24,7 @@ const MODEL_AI = {
 };
 
 let debounceTimer = null;
+let debounceSelesai = null;
 
 /**
  * Fungsi slug standar untuk seriesId (sama dengan konvensi AI service).
@@ -254,6 +256,25 @@ const jalankanProsesForecastDiBackground = async (runId, granularity, horizon) =
                 totalMap.set(pt.period, total);
             }
         }
+        // Model hanya mengenal sebagian motif. Agar total tidak terlihat anjlok, series yang tidak
+        // bisa diprediksi (motif di luar model, "Lainnya") ditambahkan dengan estimasi naif:
+        // rata-rata 3 periode terakhir, sama untuk value/lower/upper.
+        if (totalMap.size > 0) {
+            for (const s of seriesList) {
+                if (s.type === 'total') continue;
+                if (s.type === 'motif' && hasilMotif.get(s.seriesId)?.status === 'ok') continue;
+                const terakhir = s.history.slice(-3);
+                if (terakhir.length === 0) continue;
+                const naif = Math.round(
+                    terakhir.reduce((jumlah, pt) => jumlah + pt.quantity, 0) / terakhir.length
+                );
+                for (const total of totalMap.values()) {
+                    total.value += naif;
+                    total.lower += naif;
+                    total.upper += naif;
+                }
+            }
+        }
         const totalForecast = [...totalMap.values()].sort((a, b) =>
             a.period.localeCompare(b.period)
         );
@@ -322,7 +343,8 @@ export const mulaiRefreshForecast = async (granularity = 'month', nextGranularit
         throw err;
     }
 
-    setImmediate(async () => {
+    // waitUntil() menjaga function Vercel tetap hidup sampai refresh selesai (lihat config/background.js).
+    jalankanDiBackground((async () => {
         const sukses = await jalankanProsesForecastDiBackground(runId, granularity, horizon);
         if (sukses && nextGranularities.length > 0) {
             const [berikutnya, ...sisa] = nextGranularities;
@@ -330,7 +352,7 @@ export const mulaiRefreshForecast = async (granularity = 'month', nextGranularit
                 console.error(`Gagal memicu forecast lanjutan (${berikutnya}):`, err.message);
             });
         }
-    });
+    })());
 
     return { status: 'queued' };
 };
@@ -344,9 +366,9 @@ export const mulaiRefreshDuaRun = () => mulaiRefreshForecast('month');
  * Dipanggil setelah impor pesanan berhasil.
  */
 export const picuRefreshForecastSetelahImpor = () => {
-    mulaiRefreshDuaRun().catch((err) => {
+    jalankanDiBackground(mulaiRefreshDuaRun().catch((err) => {
         console.error('Gagal memicu forecast pasca-impor:', err.message);
-    });
+    }));
 };
 
 /**
@@ -355,16 +377,26 @@ export const picuRefreshForecastSetelahImpor = () => {
 export const jadwalkanRefreshForecastDebounce = () => {
     if (debounceTimer) {
         clearTimeout(debounceTimer);
+        debounceSelesai?.();
     }
-    debounceTimer = setTimeout(() => {
-        debounceTimer = null;
-        mulaiRefreshDuaRun().catch((err) => {
-            console.error('Gagal memicu forecast debounce:', err.message);
-        });
-    }, DEBOUNCE_MS);
-    if (typeof debounceTimer.unref === 'function') {
-        debounceTimer.unref();
-    }
+    // Promise ini selesai saat timer dibatalkan atau refresh selesai, supaya waitUntil() di Vercel
+    // menjaga function tetap hidup selama jeda debounce.
+    const selesai = new Promise((resolve) => {
+        debounceSelesai = resolve;
+        debounceTimer = setTimeout(() => {
+            debounceTimer = null;
+            debounceSelesai = null;
+            mulaiRefreshDuaRun()
+                .catch((err) => {
+                    console.error('Gagal memicu forecast debounce:', err.message);
+                })
+                .finally(resolve);
+        }, DEBOUNCE_MS);
+        if (typeof debounceTimer.unref === 'function') {
+            debounceTimer.unref();
+        }
+    });
+    jalankanDiBackground(selesai);
 };
 
 /**
