@@ -8,7 +8,6 @@ export const skemaBodySummary = Joi.object({
     to: Joi.string().custom(validasiTanggalJoi).required().messages({
         'any.required': 'Tanggal akhir (to) wajib diisi.',
     }),
-    dataSource: Joi.string().valid('real', 'dummy', 'all').default('all'),
 }).custom((value, helpers) => {
     if (value.from > value.to) {
         return helpers.message('Tanggal awal (from) tidak boleh lebih besar dari tanggal akhir (to).');

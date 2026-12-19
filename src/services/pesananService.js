@@ -24,8 +24,8 @@ const MAX_IMPORT_ERRORS = 100;
 const KOLOM_WAJIB = ['tanggal', 'motif', 'jumlah', 'asal_pelanggan'];
 
 const CSV_TEMPLATE = [
-    'tanggal,motif,warna,jumlah,asal_pelanggan,no_nota',
-    '2026-06-08,Ondel,Oren Gold,100,Jakarta,N-20260608-01',
+    'tanggal,motif,warna,jumlah,asal_pelanggan',
+    '2026-06-08,Ondel,Oren Gold,100,Jakarta',
 ].join('\n') + '\n';
 
 export const ambilTemplateImporCsv = () => CSV_TEMPLATE;
@@ -149,7 +149,7 @@ const selKosong = (v) => v === undefined || v === null || String(v).trim() === '
 /**
  * Impor banyak pesanan dari file CSV atau XLSX.
  */
-export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'real') => {
+export const imporPesananDariFile = async (fileBuffer, fileName) => {
     const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false, raw: true });
     const firstSheetName = workbook.SheetNames[0];
     if (!firstSheetName) {
@@ -187,7 +187,6 @@ export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'r
     const idxWarna = headerIndex.get('warna')?.idx ?? -1;
     const idxJumlah = headerIndex.get('jumlah').idx;
     const idxAsal = headerIndex.get('asal_pelanggan').idx;
-    const idxNota = headerIndex.get('no_nota')?.idx ?? -1;
 
     const fieldLabel = {
         tanggal: headerIndex.get('tanggal').original,
@@ -195,7 +194,6 @@ export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'r
         warna: headerIndex.get('warna')?.original ?? 'warna',
         jumlah: headerIndex.get('jumlah').original,
         asal_pelanggan: headerIndex.get('asal_pelanggan').original,
-        no_nota: headerIndex.get('no_nota')?.original ?? 'no_nota',
     };
 
     const validRows = [];
@@ -226,7 +224,6 @@ export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'r
         const rawWarna = idxWarna >= 0 ? rowArr[idxWarna] : '';
         const rawJumlah = rowArr[idxJumlah];
         const rawAsal = rowArr[idxAsal];
-        const rawNota = idxNota >= 0 ? rowArr[idxNota] : '';
 
         let rowHasError = false;
         const pushRowError = (field, rawVal, message) => {
@@ -272,13 +269,6 @@ export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'r
             pushRowError(fieldLabel.warna, rawWarna, 'Warna maksimal 60 karakter.');
         }
 
-        const notaClean = selKosong(rawNota)
-            ? null
-            : String(rawNota).trim().replace(/\s+/g, ' ');
-        if (notaClean && notaClean.length > 40) {
-            pushRowError(fieldLabel.no_nota, rawNota, 'Nomor nota maksimal 40 karakter.');
-        }
-
         if (rowHasError) {
             skipped += 1;
             continue;
@@ -290,8 +280,6 @@ export const imporPesananDariFile = async (fileBuffer, fileName, dataSource = 'r
             color: warnaClean,
             quantity: jumlahRes.value,
             customerCity: asalNorm,
-            noteRef: notaClean,
-            dataSource,
         });
     }
 

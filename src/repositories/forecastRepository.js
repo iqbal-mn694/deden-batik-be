@@ -1,5 +1,4 @@
 import pool from '../config/db.js';
-import { filterDataSourceClause } from './dashboardRepository.js';
 
 export const ambilDatasetVersion = async () => {
     const result = await pool.query('SELECT version::bigint AS version FROM dataset_state WHERE id = 1');
@@ -9,20 +8,14 @@ export const ambilDatasetVersion = async () => {
 /**
  * Mengambil total kuantitas per motif sepanjang riwayat untuk menentukan top 5 motif.
  */
-export const ambilRankingMotifSepanjangRiwayat = async (dataSource = 'real') => {
-    const values = [];
-    const dsClause = filterDataSourceClause(dataSource, 'o', values);
-    const whereClause = dsClause ? `WHERE ${dsClause}` : '';
-
+export const ambilRankingMotifSepanjangRiwayat = async () => {
     const result = await pool.query({
         text: `SELECT
                    o.motif AS motif,
                    SUM(o.quantity)::bigint AS total_quantity
                FROM orders o
-               ${whereClause}
                GROUP BY o.motif
                ORDER BY total_quantity DESC, o.motif ASC`,
-        values,
     });
     return result.rows;
 };
@@ -30,11 +23,9 @@ export const ambilRankingMotifSepanjangRiwayat = async (dataSource = 'real') => 
 /**
  * Mengambil agregasi kuantitas per motif per periode (month: YYYY-MM atau week: IYYY-"W"IW).
  */
-export const ambilHistoriPesananPerMotif = async (granularity = 'month', dataSource = 'real') => {
+export const ambilHistoriPesananPerMotif = async (granularity = 'month') => {
     const dateFormat = granularity === 'week' ? 'IYYY-"W"IW' : 'YYYY-MM';
     const values = [dateFormat];
-    const dsClause = filterDataSourceClause(dataSource, 'o', values);
-    const whereClause = dsClause ? `WHERE ${dsClause}` : '';
 
     const result = await pool.query({
         text: `SELECT
@@ -42,7 +33,6 @@ export const ambilHistoriPesananPerMotif = async (granularity = 'month', dataSou
                    o.motif AS motif,
                    SUM(o.quantity)::int AS quantity
                FROM orders o
-               ${whereClause}
                GROUP BY 1, o.motif
                ORDER BY 1 ASC`,
         values,

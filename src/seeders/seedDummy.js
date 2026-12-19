@@ -55,8 +55,8 @@ const jalankanSeedDummy = async () => {
 
             if (cekRes.rowCount === 0) {
                 await client.query(
-                    `INSERT INTO orders (order_date, motif, quantity, customer_city, data_source)
-                     VALUES ($1, $2, $3, $4, 'dummy')`,
+                    `INSERT INTO orders (order_date, motif, quantity, customer_city)
+                     VALUES ($1, $2, $3, $4)`,
                     [item.order_date, motif, item.quantity, customerCity],
                 );
                 pesananBaru += 1;

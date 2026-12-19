@@ -14,14 +14,13 @@ import {
 
 const minPointsForGranularity = (granularity) => (granularity === 'week' ? 12 : 6);
 const DEBOUNCE_MS = 10000;
-const AI_FORECAST_TIMEOUT_MS = 30000;
-
-const resolveForecastDataSource = (rawValue) => {
-    const normalized = String(rawValue ?? '').trim().toLowerCase();
-    return normalized === 'all' || normalized === 'real' ? normalized : 'real';
+const AI_FORECAST_TIMEOUT_MS = 90000;
+const MOTIF_DIDUKUNG_AI = new Set(['Melati', 'Ondel', 'Sasiko', 'Truntum']);
+const MODEL_AI = {
+    name: 'lstm-ensemble-5-seed',
+    version: '0.1.0',
+    intervalMethod: 'lower-upper-bound',
 };
-
-export const FORECAST_DATA_SOURCE = resolveForecastDataSource(process.env.FORECAST_DATA_SOURCE);
 
 let debounceTimer = null;
 
@@ -103,10 +102,10 @@ const daftarPeriodeBerurutan = (startPeriod, endPeriod, granularity) =>
 /**
  * Menyusun deret waktu aktual per series (top 5 motif + lainnya + total) tanpa celah.
  */
-export const susunDeretWaktuAktual = async (granularity = 'month', dataSource = FORECAST_DATA_SOURCE) => {
+export const susunDeretWaktuAktual = async (granularity = 'month') => {
     const [ranking, historiRows] = await Promise.all([
-        ambilRankingMotifSepanjangRiwayat(dataSource),
-        ambilHistoriPesananPerMotif(granularity, dataSource),
+        ambilRankingMotifSepanjangRiwayat(),
+        ambilHistoriPesananPerMotif(granularity),
     ]);
 
     if (historiRows.length === 0) {
@@ -186,43 +185,108 @@ const jalankanProsesForecastDiBackground = async (runId, granularity, horizon) =
         }
 
         const minPointsRequired = minPointsForGranularity(granularity);
-        const aiPayload = {
-            granularity,
-            horizon,
-            series: seriesList.map((s) => ({
-                series_id: s.seriesId,
-                history: s.history.map((pt) => ({
-                    period: pt.period,
-                    quantity: pt.quantity,
-                })),
-            })),
-        };
+        const hasilMotif = new Map();
 
-        const aiResponse = await panggilAiService('/forecast', aiPayload, AI_FORECAST_TIMEOUT_MS);
-        const resultMap = new Map((aiResponse.results ?? []).map((r) => [r.series_id, r]));
+        await Promise.all(
+            seriesList
+                .filter((s) => s.type === 'motif')
+                .map(async (s) => {
+                    const base = {
+                        seriesId: s.seriesId,
+                        label: s.label,
+                        type: s.type,
+                        pointsAvailable: s.history.length,
+                    };
+                    if (!MOTIF_DIDUKUNG_AI.has(s.label)) {
+                        hasilMotif.set(s.seriesId, { ...base, status: 'unavailable', forecast: [] });
+                        return;
+                    }
+                    if (s.history.length < minPointsRequired) {
+                        hasilMotif.set(s.seriesId, { ...base, status: 'insufficient_data', forecast: [] });
+                        return;
+                    }
+
+                    const riwayat = s.history.slice(-6);
+                    const aiResponse = await panggilAiService(
+                        '/api/v1/predict',
+                        {
+                            motif_name: s.label,
+                            last_quantities: riwayat.map((pt) => pt.quantity),
+                            last_month: riwayat[riwayat.length - 1].period,
+                        },
+                        AI_FORECAST_TIMEOUT_MS
+                    );
+
+                    if (!Array.isArray(aiResponse?.predictions) || aiResponse.predictions.length === 0) {
+                        throw new KontrakError(
+                            503,
+                            'AI_SERVICE_UNAVAILABLE',
+                            'Respons layanan prediksi tidak valid.'
+                        );
+                    }
+
+                    hasilMotif.set(s.seriesId, {
+                        ...base,
+                        status: 'ok',
+                        forecast: aiResponse.predictions.slice(0, horizon).map((pt) => ({
+                            period: pt.month,
+                            value: pt.forecast,
+                            lower: pt.lower_bound,
+                            upper: pt.upper_bound,
+                        })),
+                    });
+                })
+        );
+
+        const totalMap = new Map();
+        for (const hasil of hasilMotif.values()) {
+            if (hasil.status !== 'ok') continue;
+            for (const pt of hasil.forecast) {
+                const total = totalMap.get(pt.period) ?? {
+                    period: pt.period,
+                    value: 0,
+                    lower: 0,
+                    upper: 0,
+                };
+                total.value += pt.value;
+                total.lower += pt.lower;
+                total.upper += pt.upper;
+                totalMap.set(pt.period, total);
+            }
+        }
+        const totalForecast = [...totalMap.values()].sort((a, b) =>
+            a.period.localeCompare(b.period)
+        );
 
         const seriesUntukDisimpan = seriesList.map((s) => {
-            const resItem = resultMap.get(s.seriesId);
+            if (s.type === 'motif') {
+                return hasilMotif.get(s.seriesId);
+            }
+            if (s.type === 'total') {
+                return {
+                    seriesId: s.seriesId,
+                    label: s.label,
+                    type: s.type,
+                    status: totalForecast.length > 0 ? 'ok' : 'unavailable',
+                    pointsAvailable: s.history.length,
+                    forecast: totalForecast,
+                };
+            }
             return {
                 seriesId: s.seriesId,
                 label: s.label,
                 type: s.type,
-                status: resItem?.status ?? (s.history.length >= minPointsRequired ? 'ok' : 'insufficient_data'),
-                pointsAvailable: resItem?.points_available ?? resItem?.months_available ?? s.history.length,
-                forecast: (resItem?.forecast ?? []).map((pt) => ({
-                    period: pt.period ?? pt.month,
-                    value: pt.value,
-                    lower: pt.lower,
-                    upper: pt.upper,
-                })),
+                status: 'unavailable',
+                pointsAvailable: s.history.length,
+                forecast: [],
             };
         });
 
         await selesaikanForecastRunSukses({
             runId,
-            modelName: aiResponse.model?.name ?? 'unknown',
-            modelVersion: aiResponse.model?.version ?? 'unknown',
-            intervalMethod: aiResponse.model?.interval_method ?? 'unknown',
+            modelName: MODEL_AI.name,
+            modelVersion: MODEL_AI.version,
+            intervalMethod: MODEL_AI.intervalMethod,
             lastActualPeriod,
             seriesList: seriesUntukDisimpan,
         });
@@ -272,9 +336,9 @@ export const mulaiRefreshForecast = async (granularity = 'month', nextGranularit
 };
 
 /**
- * Menjalankan dua run refresh berurutan: bulanan ('month') lalu mingguan ('week').
+ * Menjalankan refresh prediksi bulanan.
  */
-export const mulaiRefreshDuaRun = () => mulaiRefreshForecast('month', ['week']);
+export const mulaiRefreshDuaRun = () => mulaiRefreshForecast('month');
 
 /**
  * Dipanggil setelah impor pesanan berhasil.

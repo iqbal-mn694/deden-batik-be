@@ -61,9 +61,6 @@ CORS_ORIGIN=
 AI_SERVICE_URL=
 AI_SERVICE_KEY=
 
-# Sumber data prediksi: real (default, wajib di produksi) | all (hanya dev)
-FORECAST_DATA_SOURCE=real
-
 # Hanya untuk database dev lokal: set true agar npm run seed-dummy dapat berjalan
 # ALLOW_DUMMY_SEED=true
 ```
@@ -173,7 +170,7 @@ Tambahkan `ALLOW_DUMMY_SEED=true` di `.env`, lalu:
 npm run seed-dummy
 ```
 
-Seeder hanya menambahkan data `orders` dummy (`data_source = 'dummy'`) untuk keperluan pengembangan/pengujian lokal. Seeder bersifat idempoten — aman dijalankan berulang kali.
+Seeder hanya menambahkan data `orders` dummy untuk keperluan pengembangan/pengujian lokal. Seeder bersifat idempoten — aman dijalankan berulang kali.
 
 ---
 

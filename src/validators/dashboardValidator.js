@@ -4,7 +4,6 @@ import { validasiTanggalJoi } from './pesananValidator.js';
 export const skemaQueryDashboard = Joi.object({
     from: Joi.string().custom(validasiTanggalJoi).optional(),
     to: Joi.string().custom(validasiTanggalJoi).optional(),
-    dataSource: Joi.string().valid('real', 'dummy', 'all').default('all'),
     limit: Joi.number().integer().min(1).max(20).default(10),
 }).custom((value, helpers) => {
     if (value.from && value.to && value.from > value.to) {

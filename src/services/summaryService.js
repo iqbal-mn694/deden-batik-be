@@ -86,10 +86,6 @@ const buatTeksTemplateLokal = (periodLabel, facts) => {
         );
     }
 
-    if (facts.dataSource !== 'real') {
-        bagian.push('Catatan: ringkasan ini menggunakan data yang mengandung data dummy.');
-    }
-
     return bagian.join(' ');
 };
 
@@ -132,16 +128,6 @@ const buatRekomendasiTemplateLokal = (facts) => {
 
     if (!forecastUtama) {
         rekomendasi.push('Catat setiap nota di aplikasi secara rutin supaya prediksi bisa dibuat.');
-    }
-
-    if (facts.dataSource !== 'real') {
-        const catatanDummy =
-            'Gunakan data pesanan asli secara penuh sebelum mengambil keputusan produksi karena ringkasan ini masih memuat data dummy.';
-        if (rekomendasi.length >= 3) {
-            rekomendasi[2] = catatanDummy;
-        } else {
-            rekomendasi.push(catatanDummy);
-        }
     }
 
     return rekomendasi.slice(0, 3);
@@ -214,10 +200,10 @@ const ambilFactsForecastOk = async () => {
 /**
  * Membuat ringkasan insight untuk periode tertentu (dengan fallback template lokal).
  */
-export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
+export const buatSummaryPeriode = async ({ from, to }) => {
     const periodLabel = buatLabelPeriode(from, to);
-    const dashboard = await ambilDataDashboard({ from, to, dataSource, limit: 5 });
-    const { data: dashData, meta: dashMeta } = dashboard;
+    const dashboard = await ambilDataDashboard({ from, to, limit: 5 });
+    const { data: dashData } = dashboard;
 
     if (dashData.isEmpty) {
         return {
@@ -229,7 +215,6 @@ export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
                 source: 'template',
                 fallbackReason: 'NO_DATA',
                 facts: {
-                    dataSource: dataSource === 'dummy' ? 'dummy' : 'real',
                     totalQuantity: 0,
                     totalOrderLines: 0,
                     topMotifs: [],
@@ -246,12 +231,9 @@ export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
         };
     }
 
-    const { real, dummy } = dashMeta.dataSourceMix;
-    const resolvedDataSource = dummy === 0 ? 'real' : real === 0 ? 'dummy' : 'mixed';
     const { forecastRunId, forecasts } = await ambilFactsForecastOk();
 
     const factsCamel = {
-        dataSource: resolvedDataSource,
         totalQuantity: dashData.cards.totalQuantity,
         totalOrderLines: dashData.cards.totalOrderLines,
         topMotifs: dashData.topMotifs
@@ -273,7 +255,7 @@ export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
         language: 'id',
         period: { from, to, label: periodLabel },
         facts: {
-            data_source: factsCamel.dataSource,
+            data_source: 'real',
             total_quantity: factsCamel.totalQuantity,
             total_order_lines: factsCamel.totalOrderLines,
             top_motifs: factsCamel.topMotifs.map((m) => ({
@@ -332,7 +314,6 @@ export const buatSummaryPeriode = async ({ from, to, dataSource = 'all' }) => {
         periodFrom: from,
         periodTo: to,
         periodLabel,
-        dataSourceFilter: dataSource,
         text,
         source,
         fallbackReason,

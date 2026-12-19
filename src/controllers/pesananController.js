@@ -8,8 +8,6 @@ import {
     imporPesananDariFile,
     ambilTemplateImporCsv,
 } from '../services/pesananService.js';
-import { skemaImportDataSource } from '../validators/pesananValidator.js';
-import { kirimErrorKontrak } from '../middlewares/errorHandler.js';
 
 /**
  * GET /api/v1/orders
@@ -107,28 +105,9 @@ export const handleAmbilOpsiPesanan = async (_req, res, next) => {
  */
 export const handleImporPesanan = async (req, res, next) => {
     try {
-        const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-        const { error, value } = skemaImportDataSource.validate(rawBody, {
-            abortEarly: false,
-            stripUnknown: true,
-        });
-        if (error) {
-            return kirimErrorKontrak(
-                res,
-                400,
-                'VALIDATION_ERROR',
-                error.details[0]?.message || 'Data impor belum valid. Periksa kolom yang ditandai.',
-                error.details.map((d) => ({
-                    field: d.path.join('.') || 'dataSource',
-                    message: d.message,
-                }))
-            );
-        }
-
         const hasil = await imporPesananDariFile(
             req.file.buffer,
-            req.file.originalname,
-            value.dataSource
+            req.file.originalname
         );
         return res.status(200).json({
             success: true,

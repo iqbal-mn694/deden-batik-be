@@ -122,24 +122,6 @@ export const skemaOrderInput = Joi.object({
             'string.max': 'Asal pelanggan maksimal {#limit} karakter.',
             'string.base': 'Asal pelanggan wajib diisi.',
         }),
-    noteRef: Joi.alternatives()
-        .try(
-            Joi.string().trim().replace(/\s+/g, ' ').max(40).allow('', null),
-            Joi.valid(null)
-        )
-        .optional()
-        .default(null)
-        .custom((val) => (val && String(val).trim() !== '' ? String(val).trim() : null))
-        .messages({
-            'string.max': 'Nomor nota maksimal {#limit} karakter.',
-        }),
-    dataSource: Joi.string()
-        .valid('real', 'dummy')
-        .optional()
-        .default('real')
-        .messages({
-            'any.only': 'dataSource hanya boleh bernilai real atau dummy.',
-        }),
 });
 
 export const skemaQueryOrders = Joi.object({
@@ -148,7 +130,6 @@ export const skemaQueryOrders = Joi.object({
     customerCity: Joi.string().trim().max(60).custom((val) => normalisasiTeks(val)).optional(),
     from: Joi.string().custom(validasiTanggalJoi).optional(),
     to: Joi.string().custom(validasiTanggalJoi).optional(),
-    dataSource: Joi.string().valid('real', 'dummy', 'all').default('all'),
     sort: Joi.string()
         .valid('orderDate', '-orderDate', 'quantity', '-quantity', 'motif', '-motif', 'createdAt', '-createdAt')
         .optional(),
@@ -168,17 +149,6 @@ export const skemaQueryOrders = Joi.object({
     'number.min': '{{#label}} minimal {{#limit}}.',
     'number.max': '{{#label}} maksimal {{#limit}}.',
     'any.custom': '{{#message}}',
-});
-
-export const skemaImportDataSource = Joi.object({
-    dataSource: Joi.string()
-        .empty('')
-        .valid('real', 'dummy')
-        .optional()
-        .default('real')
-        .messages({
-            'any.only': 'dataSource hanya boleh bernilai real atau dummy.',
-        }),
 });
 
 export const skemaParamIdPesanan = Joi.object({

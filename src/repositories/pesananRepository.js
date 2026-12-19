@@ -18,8 +18,6 @@ const ORDER_SELECT_COLUMNS = `
     color,
     quantity,
     customer_city,
-    note_ref,
-    data_source,
     created_at,
     updated_at
 `;
@@ -31,8 +29,6 @@ const mapRowKeOrder = (row) => ({
     color: row.color ?? null,
     quantity: Number(row.quantity),
     customerCity: row.customer_city,
-    noteRef: row.note_ref ?? null,
-    dataSource: row.data_source,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
 });
@@ -46,7 +42,6 @@ export const ambilDaftarOrders = async ({
     customerCity,
     from,
     to,
-    dataSource = 'all',
     sort,
     page = 1,
     limit = 20,
@@ -58,7 +53,7 @@ export const ambilDaftarOrders = async ({
         values.push(`%${q}%`);
         const idx = values.length;
         kondisi.push(
-            `(motif ILIKE $${idx} OR COALESCE(color, '') ILIKE $${idx} OR customer_city ILIKE $${idx} OR COALESCE(note_ref, '') ILIKE $${idx})`
+            `(motif ILIKE $${idx} OR COALESCE(color, '') ILIKE $${idx} OR customer_city ILIKE $${idx})`
         );
     }
 
@@ -80,11 +75,6 @@ export const ambilDaftarOrders = async ({
     if (to) {
         values.push(to);
         kondisi.push(`order_date <= $${values.length}::date`);
-    }
-
-    if (dataSource === 'real' || dataSource === 'dummy') {
-        values.push(dataSource);
-        kondisi.push(`data_source = $${values.length}::data_source`);
     }
 
     const whereClause = kondisi.length > 0 ? `WHERE ${kondisi.join(' AND ')}` : '';
@@ -146,14 +136,12 @@ export const tambahOrder = async ({
     color = null,
     quantity,
     customerCity,
-    noteRef = null,
-    dataSource = 'real',
 }) => {
     const result = await pool.query({
-        text: `INSERT INTO orders (order_date, motif, color, quantity, customer_city, note_ref, data_source)
-               VALUES ($1::date, $2, $3, $4, $5, $6, $7::data_source)
+        text: `INSERT INTO orders (order_date, motif, color, quantity, customer_city)
+               VALUES ($1::date, $2, $3, $4, $5)
                RETURNING ${ORDER_SELECT_COLUMNS}`,
-        values: [orderDate, motif, color, quantity, customerCity, noteRef, dataSource],
+        values: [orderDate, motif, color, quantity, customerCity],
     });
     return mapRowKeOrder(result.rows[0]);
 };
@@ -163,7 +151,7 @@ export const tambahOrder = async ({
  */
 export const ubahOrder = async (
     id,
-    { orderDate, motif, color = null, quantity, customerCity, noteRef = null, dataSource = 'real' }
+    { orderDate, motif, color = null, quantity, customerCity }
 ) => {
     const result = await pool.query({
         text: `UPDATE orders
@@ -171,12 +159,10 @@ export const ubahOrder = async (
                    motif = $2,
                    color = $3,
                    quantity = $4,
-                   customer_city = $5,
-                   note_ref = $6,
-                   data_source = $7::data_source
-               WHERE id = $8::uuid
+                   customer_city = $5
+               WHERE id = $6::uuid
                RETURNING ${ORDER_SELECT_COLUMNS}`,
-        values: [orderDate, motif, color, quantity, customerCity, noteRef, dataSource, id],
+        values: [orderDate, motif, color, quantity, customerCity, id],
     });
     return result.rows[0] ? mapRowKeOrder(result.rows[0]) : null;
 };
@@ -234,23 +220,21 @@ export const simpanBanyakOrders = async (rows) => {
             const values = [];
 
             chunk.forEach((item, idx) => {
-                const base = idx * 7;
+                const base = idx * 5;
                 placeholders.push(
-                    `($${base + 1}::date, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}::data_source)`
+                    `($${base + 1}::date, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`
                 );
                 values.push(
                     item.orderDate,
                     item.motif,
                     item.color,
                     item.quantity,
-                    item.customerCity,
-                    item.noteRef,
-                    item.dataSource
+                    item.customerCity
                 );
             });
 
             const res = await client.query({
-                text: `INSERT INTO orders (order_date, motif, color, quantity, customer_city, note_ref, data_source)
+                text: `INSERT INTO orders (order_date, motif, color, quantity, customer_city)
                        VALUES ${placeholders.join(', ')}`,
                 values,
             });

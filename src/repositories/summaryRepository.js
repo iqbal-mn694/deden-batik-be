@@ -4,7 +4,6 @@ export const simpanSummary = async ({
     periodFrom,
     periodTo,
     periodLabel,
-    dataSourceFilter,
     text,
     source,
     fallbackReason,
@@ -17,7 +16,6 @@ export const simpanSummary = async ({
                    period_from,
                    period_to,
                    period_label,
-                   data_source_filter,
                    text,
                    source,
                    fallback_reason,
@@ -25,13 +23,12 @@ export const simpanSummary = async ({
                    recommendations,
                    forecast_run_id
                )
-               VALUES ($1::date, $2::date, $3, $4, $5, $6::summary_source, $7, $8::jsonb, $9::jsonb, $10)
+               VALUES ($1::date, $2::date, $3, $4, $5::summary_source, $6, $7::jsonb, $8::jsonb, $9)
                RETURNING
                    id,
                    TO_CHAR(period_from, 'YYYY-MM-DD') AS period_from,
                    TO_CHAR(period_to, 'YYYY-MM-DD') AS period_to,
                    period_label,
-                   data_source_filter,
                    text,
                    source,
                    fallback_reason,
@@ -42,7 +39,6 @@ export const simpanSummary = async ({
             periodFrom,
             periodTo,
             periodLabel,
-            dataSourceFilter,
             text,
             source,
             fallbackReason ?? null,
@@ -64,7 +60,6 @@ export const ambilDaftarSummary = async ({ page = 1, limit = 20 }) => {
                        TO_CHAR(period_from, 'YYYY-MM-DD') AS period_from,
                        TO_CHAR(period_to, 'YYYY-MM-DD') AS period_to,
                        period_label,
-                       data_source_filter,
                        text,
                        source,
                        fallback_reason,
@@ -91,7 +86,6 @@ export const ambilSummaryById = async (id) => {
                    TO_CHAR(period_from, 'YYYY-MM-DD') AS period_from,
                    TO_CHAR(period_to, 'YYYY-MM-DD') AS period_to,
                    period_label,
-                   data_source_filter,
                    text,
                    source,
                    fallback_reason,

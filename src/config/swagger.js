@@ -70,8 +70,6 @@ const swaggerDocument = {
                     color: { type: 'string', nullable: true, maxLength: 60, example: 'Oren Gold' },
                     quantity: { type: 'integer', minimum: 1, maximum: 100000, example: 100 },
                     customerCity: { type: 'string', minLength: 1, maxLength: 60, example: 'Jakarta' },
-                    noteRef: { type: 'string', nullable: true, maxLength: 40, example: 'N-20260608-01' },
-                    dataSource: { type: 'string', enum: ['real', 'dummy'], default: 'real' },
                 },
             },
             Order: {
@@ -185,7 +183,6 @@ const swaggerDocument = {
                     { name: 'customerCity', in: 'query', schema: { type: 'string' } },
                     { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
                     { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
-                    { name: 'dataSource', in: 'query', schema: { type: 'string', enum: ['real', 'dummy', 'all'], default: 'all' } },
                     {
                         name: 'sort',
                         in: 'query',
@@ -241,7 +238,6 @@ const swaggerDocument = {
                                 required: ['file'],
                                 properties: {
                                     file: { type: 'string', format: 'binary' },
-                                    dataSource: { type: 'string', enum: ['real', 'dummy'], default: 'real' },
                                 },
                             },
                         },
@@ -310,7 +306,6 @@ const swaggerDocument = {
                 parameters: [
                     { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
                     { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
-                    { name: 'dataSource', in: 'query', schema: { type: 'string', enum: ['real', 'dummy', 'all'], default: 'all' } },
                     { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 20, default: 10 } },
                 ],
                 responses: { 200: { description: 'Dashboard data' } },
@@ -350,7 +345,6 @@ const swaggerDocument = {
                                 properties: {
                                     from: { type: 'string', format: 'date', example: '2026-06-01' },
                                     to: { type: 'string', format: 'date', example: '2026-06-30' },
-                                    dataSource: { type: 'string', enum: ['real', 'dummy', 'all'], default: 'all' },
                                 },
                             },
                         },

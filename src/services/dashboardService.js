@@ -41,12 +41,12 @@ const buatDaftarBulan = (from, to) => {
     return hasil;
 };
 
-const tentukanPeriodeDefault = async ({ from, to, dataSource }) => {
+const tentukanPeriodeDefault = async ({ from, to }) => {
     if (from && to) {
         return { from, to };
     }
 
-    const { max_date: maxDate } = await ambilRentangTanggalPesanan(dataSource);
+    const { max_date: maxDate } = await ambilRentangTanggalPesanan();
     const acuanAkhir = to ?? maxDate ?? tanggalHariIniJakarta();
     const acuanAwal = from ?? kurangiBulan(acuanAkhir, 11);
 
@@ -84,11 +84,11 @@ const kelompokkanTopDenganLainnya = (rows, limit, totalQuantity, mapNama) => {
 /**
  * Mengambil seluruh angka analitik dashboard dalam satu pemanggilan.
  */
-export const ambilDataDashboard = async ({ from, to, dataSource = 'all', limit = 10 }) => {
-    const periode = await tentukanPeriodeDefault({ from, to, dataSource });
-    const raw = await ambilAgregasiDashboard({ ...periode, dataSource });
+export const ambilDataDashboard = async ({ from, to, limit = 10 }) => {
+    const periode = await tentukanPeriodeDefault({ from, to });
+    const raw = await ambilAgregasiDashboard({ ...periode });
 
-    const { total_quantity: totalQuantity, total_order_lines: totalOrderLines, total_notes: totalNotes, real_count: realCount, dummy_count: dummyCount } = raw.ringkasan;
+    const { total_quantity: totalQuantity, total_order_lines: totalOrderLines } = raw.ringkasan;
     const isEmpty = totalOrderLines === 0;
 
     const topMotifs = isEmpty
@@ -123,7 +123,6 @@ export const ambilDataDashboard = async ({ from, to, dataSource = 'all', limit =
             cards: {
                 totalQuantity,
                 totalOrderLines,
-                totalNotes,
                 topMotif: topMotifPertama
                     ? {
                           motif: topMotifPertama.motif,
@@ -144,10 +143,6 @@ export const ambilDataDashboard = async ({ from, to, dataSource = 'all', limit =
             monthlyTrend,
         },
         meta: {
-            dataSourceMix: {
-                real: realCount,
-                dummy: dummyCount,
-            },
             generatedAt: new Date().toISOString(),
         },
     };
