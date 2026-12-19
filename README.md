@@ -68,7 +68,7 @@ FORECAST_DATA_SOURCE=real
 # ALLOW_DUMMY_SEED=true
 ```
 
-> **Catatan:** Server akan berhenti (`process.exit(1)`) jika variabel `JWT_SECRET`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGDATABASE`, atau `PGPORT` kosong saat startup.
+> **Catatan:** Server akan berhenti (`process.exit(1)`) jika variabel `JWT_SECRET` atau `DATABASE_URL` kosong saat startup. Koneksi database menggunakan `DATABASE_URL` (contoh: `postgresql://postgres:password@localhost:5432/data_penjualan_batik_deden`).
 
 ### 4. Siapkan database
 
@@ -183,7 +183,6 @@ Seeder hanya menambahkan data `orders` dummy (`data_source = 'dummy'`) untuk kep
 backend-batik-deden/
 ├── .env.example                  # Template variabel lingkungan
 ├── package.json
-├── daftar-file-js.txt            # Daftar seluruh file JavaScript dan fungsinya
 ├── migrations/                   # Migrasi database (node-pg-migrate)
 └── src/
     ├── server.js                 # Entry point

@@ -4,7 +4,7 @@
 export const shorthands = undefined;
 
 /**
- * Migrasi: Buat tabel forecast_runs, forecast_series, forecast_points, dan summaries
+ * Migrasi 3: Buat tabel forecast_runs, forecast_series, forecast_points, dan summaries
  * sesuai kontrak API (mendukung granularitas month/week dan recommendations).
  *
  * @param pgm {import('node-pg-migrate').MigrationBuilder}

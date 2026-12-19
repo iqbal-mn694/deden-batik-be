@@ -6,14 +6,18 @@ const { Pool, types } = pg;
 // Pertahankan tipe DATE PostgreSQL (OID 1082) sebagai string YYYY-MM-DD tanpa jam/zona waktu
 types.setTypeParser(1082, (val) => val);
 const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    /*
     user: process.env.PGUSER,
     host: process.env.PGHOST,
     database: process.env.PGDATABASE,
     password: process.env.PGPASSWORD,
     port: process.env.PGPORT,
+    */
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 3000,
+    // connectionTimeoutMillis: 3000,
+    connectionTimeoutMillis: 10000,
     query_timeout: 5000,
 });
 
