@@ -291,7 +291,7 @@ export const buatSummaryPeriode = async ({ from, to }) => {
     let recommendations = [];
 
     try {
-        const aiRes = await panggilAiService('/summary', aiPayload, AI_SUMMARY_TIMEOUT_MS);
+        const aiRes = await panggilAiService('/summary', aiPayload, AI_SUMMARY_TIMEOUT_MS, 'summary');
         text = aiRes.summary;
         source = aiRes.source === 'gemini' ? 'gemini' : 'template';
         fallbackReason = source === 'gemini' ? null : (aiRes.fallback_reason ?? 'GEMINI_ERROR');

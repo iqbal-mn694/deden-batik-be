@@ -58,8 +58,12 @@ NODE_ENV=
 FRONTEND_URL=
 CORS_ORIGIN=
 
+# Prediksi (ML service LSTM, endpoint /api/v1/predict). Tanpa slash di akhir.
 AI_SERVICE_URL=
 AI_SERVICE_KEY=
+# Ringkasan insight (layanan Gemini, endpoint /summary). Kosong = ikut AI_SERVICE_URL/AI_SERVICE_KEY.
+AI_SUMMARY_URL=
+AI_SUMMARY_KEY=
 
 # Hanya untuk database dev lokal: set true agar npm run seed-dummy dapat berjalan
 # ALLOW_DUMMY_SEED=true
@@ -115,6 +119,31 @@ Server berjalan di `http://localhost:3000` (atau sesuai `PORT` di `.env`).
 | `http://localhost:3000/api-docs` | Swagger UI — dokumentasi interaktif API |
 
 ---
+
+## Layanan AI
+
+Back-end memanggil dua layanan AI. Front-end tidak pernah memanggil keduanya langsung.
+
+| Fitur | Env | Endpoint yang dipanggil | Layanan |
+| :--- | :--- | :--- | :--- |
+| Prediksi permintaan per motif | `AI_SERVICE_URL` (+ `AI_SERVICE_KEY` opsional) | `POST /api/v1/predict`, `GET /health` | ML service LSTM ensemble (FastAPI di Modal) |
+| Ringkasan insight + rekomendasi | `AI_SUMMARY_URL` + `AI_SUMMARY_KEY` | `POST /summary` | Layanan Gemini (FastAPI di Vercel), dikirim header `X-API-Key` |
+
+Jika `AI_SUMMARY_URL` kosong, ringkasan ikut ke `AI_SERVICE_URL`. Jika layanan ringkasan gagal, back-end tetap membuat ringkasan dari template lokal (`source: "template"`, `fallbackReason: "AI_SERVICE_UNAVAILABLE"`).
+
+## Deploy (Vercel)
+
+Back-end berjalan sebagai Vercel Function (`vercel.json`: framework Express, region `sin1` dekat database Neon). Refresh prediksi berjalan setelah respons terkirim lewat `waitUntil()` (`src/config/background.js`), jadi tidak terputus saat function selesai melayani request. Run yang tertahan `running` lebih dari 5 menit ditandai gagal agar refresh berikutnya bisa jalan.
+
+```bash
+npm i -g vercel
+vercel link                     # pilih project back-end
+vercel env add DATABASE_URL production   # ulangi untuk JWT_SECRET, CORS_ORIGIN, AI_SERVICE_URL, AI_SUMMARY_URL, AI_SUMMARY_KEY
+DATABASE_URL=... npm run migrate up      # migrasi dijalankan dari lokal ke database tujuan
+vercel deploy --prod
+```
+
+Deploy otomatis dari Git dimatikan (`git.deploymentEnabled: false`); deploy dilakukan lewat CLI.
 
 ## Pengujian API
 
