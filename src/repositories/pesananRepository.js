@@ -105,7 +105,7 @@ export const ambilDaftarOrders = async ({
         text: `SELECT ${ORDER_SELECT_COLUMNS}
                FROM orders
                ${whereClause}
-               ORDER BY ${orderBy}
+               ORDER BY ${orderBy}, id ASC
                LIMIT $${dataValues.length - 1} OFFSET $${dataValues.length}`,
         values: dataValues,
     });
